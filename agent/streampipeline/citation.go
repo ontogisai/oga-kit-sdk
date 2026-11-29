@@ -19,9 +19,9 @@ const MaxCitationsPerStep = 10
 //  1. Entity citations parsed from {"results": [{id, entity_id, name,
 //     entity_type}, ...]} or singleton {entity_id, name, entity_type}.
 //     Capped at MaxCitationsPerStep.
-//  2. Document citations parsed from {"passages": [{document_id,
-//     document_name, ...}, ...]} (the shape returned by kg_doc_content
-//     and kg_doc_search). Deduplicated per document_id, capped at
+//  2. Document citations parsed from kg_doc_content's {"passages": [...]}
+//     and from the documents kg_doc_search matched ({"documents": [...]}
+//     with matched_on). Deduplicated per document, capped at
 //     MaxCitationsPerStep.
 //  3. Spatial citation when args carry "h3_cells" (the tool was scoped to
 //     specific H3 cells).
@@ -42,11 +42,9 @@ func ExtractCitations(result *ToolStepResult, toolName string, args map[string]a
 	entityCitations := ExtractEntityCitations(result.Content)
 	citations = append(citations, entityCitations...)
 
-	// 2. Document citations from result content. Document tools (e.g.
-	// kg_doc_content, kg_doc_search) return passages keyed by document_id;
-	// the parser is content-shape-driven rather than tool-name-driven so
-	// any tool whose result follows the passages shape produces document
-	// chips automatically.
+	// 2. Document citations from result content (kg_doc_content's passages,
+	// kg_doc_search's matched documents); the parser is content-shape-driven
+	// rather than tool-name-driven.
 	documentCitations := ExtractDocumentCitations(result.Content)
 	citations = append(citations, documentCitations...)
 
@@ -184,54 +182,60 @@ func ExtractEntityCitations(content string) []agent.CitationSource {
 }
 
 // ExtractDocumentCitations attempts to parse document references from a
-// tool's JSON result content. Targets the
-// `oga-platform/internal/mcptoolserver.DocContentResponse` shape produced
-// by `kg_doc_content` and `kg_doc_search`:
+// tool's JSON result content, in either of the document tools' shapes:
 //
-//	{ "passages": [{ "document_id": "...", "document_name": "...", ... }] }
+//	kg_doc_content: { "passages": [{ "document_id": "...", "document_name": "...", ... }] }
+//	kg_doc_search:  { "documents": [{ "id": "...", "title": "...", "matched_on": [...], ... }] }
 //
-// Per-document deduplication: passages from the same document only emit one
-// citation chip. Empty `document_name` falls back to `document_id` so the
-// label is never empty. Caps at MaxCitationsPerStep, mirroring the entity
-// extractor's safeguard against oversized events.
+// A kg_doc_search document is cited only when it matched the query (its
+// matched_on is set): a listing without a query grounds nothing.
 //
-// Returns nil for unparseable content or content that does not match the
-// passages shape.
+// Per-document deduplication: one citation chip per document. An empty name
+// or title falls back to the id so the label is never empty. Caps at
+// MaxCitationsPerStep, mirroring the entity extractor's safeguard against
+// oversized events.
+//
+// Returns nil for unparseable content or content that matches neither shape.
 func ExtractDocumentCitations(content string) []agent.CitationSource {
 	var parsed struct {
 		Passages []struct {
 			DocumentID   string `json:"document_id"`
 			DocumentName string `json:"document_name"`
 		} `json:"passages"`
+		Documents []struct {
+			ID        string   `json:"id"`
+			Title     string   `json:"title"`
+			MatchedOn []string `json:"matched_on"`
+		} `json:"documents"`
 	}
 	if err := json.Unmarshal([]byte(content), &parsed); err != nil {
 		return nil
 	}
-
 	var citations []agent.CitationSource
-	seen := make(map[string]struct{}, len(parsed.Passages))
-	for _, p := range parsed.Passages {
-		if p.DocumentID == "" {
-			continue
+	seen := make(map[string]struct{}, len(parsed.Passages)+len(parsed.Documents))
+	add := func(id, label string) bool {
+		if id == "" {
+			return true
 		}
-		if _, dup := seen[p.DocumentID]; dup {
-			continue
+		if _, dup := seen[id]; dup {
+			return true
 		}
-		seen[p.DocumentID] = struct{}{}
-
-		label := p.DocumentName
+		seen[id] = struct{}{}
 		if label == "" {
-			label = p.DocumentID
+			label = id
 		}
-		citations = append(citations, agent.CitationSource{
-			Type:  "document",
-			ID:    p.DocumentID,
-			Label: label,
-		})
-		if len(citations) >= MaxCitationsPerStep {
-			break
+		citations = append(citations, agent.CitationSource{Type: "document", ID: id, Label: label})
+		return len(citations) < MaxCitationsPerStep
+	}
+	for _, p := range parsed.Passages {
+		if !add(p.DocumentID, p.DocumentName) {
+			return citations
 		}
 	}
-
+	for _, d := range parsed.Documents {
+		if len(d.MatchedOn) > 0 && !add(d.ID, d.Title) {
+			return citations
+		}
+	}
 	return citations
 }
