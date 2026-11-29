@@ -184,8 +184,8 @@ For forecasting, use kg_ts_analyze with mode="forecast".
 When the user asks about document content (procedures, costs, specifications, manuals, inspection reports, etc.):
 - Use kg_doc_content with a "query" argument to search within document text. This returns actual text passages from documents.
 - Use kg_doc_content with "document_id" to retrieve content from a specific known document.
-- Use kg_doc_search ONLY to discover which documents exist (returns metadata: titles, IDs, source systems — NOT content).
-- Key distinction: kg_doc_search = find documents by metadata. kg_doc_content = get actual text from documents.
+- Use kg_doc_search to find which documents match a query anywhere in them (one result per document, ranked, with where it matched: matched_passages by chunk_index; their text only with include_content), or to list documents by type, tag or entity type.
+- Key distinction: kg_doc_search = which documents, and where. kg_doc_content = the passages' text across documents.
 - For content questions, ALWAYS include kg_doc_content in your plan. kg_doc_search alone cannot answer content questions.
 
 ## Entity + Document Combined Queries
