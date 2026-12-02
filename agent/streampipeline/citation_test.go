@@ -360,3 +360,20 @@ func TestExtractCitations_NonStructuredContent_StillFallsBackToGeneric(t *testin
 		t.Errorf("expected fallback chip, got %+v", got[0])
 	}
 }
+
+// TestExtractDocumentCitations_DocSearchMatches: kg_doc_search's documents
+// that matched the query are cited; a listing (no matched_on) is not.
+func TestExtractDocumentCitations_DocSearchMatches(t *testing.T) {
+	content := `{"documents":[
+		{"id":"doc-A","title":"QX series manual","matched_on":["passages"]},
+		{"id":"doc-B","title":"","matched_on":["title"]},
+		{"id":"doc-C","title":"Listed only"}
+	],"total_count":3}`
+	got := ExtractDocumentCitations(content)
+	if len(got) != 2 || got[0].ID != "doc-A" || got[0].Label != "QX series manual" || got[1].ID != "doc-B" || got[1].Label != "doc-B" {
+		t.Fatalf("citations %+v, want doc-A and doc-B (label falls back to the id)", got)
+	}
+	if got := ExtractDocumentCitations(`{"documents":[{"id":"doc-C","title":"Listed only"}]}`); got != nil {
+		t.Errorf("a listing was cited: %+v", got)
+	}
+}
