@@ -17,8 +17,8 @@ import (
 //
 // NOTE: the platform-generated golden fixture this file once said was missing now
 // exists — platformResolvedRefsRequestJSON in wire_golden_test.go, marshalled from
-// the platform's own internal/egress.SyncRequest once it carried parent_refs
-// (OGA-822) and type_ancestry (OGA-865). The hand-written body below is retained
+// the platform's own SyncRequest once it carried parent_refs
+// and type_ancestry. The hand-written body below is retained
 // because it asserts the SEMANTICS (which key an owner arrives under, and that an
 // absent entry means root) rather than the bytes; the golden fixture is what pins
 // the tags and the field order.

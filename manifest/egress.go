@@ -8,7 +8,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Egress-sync manifest declarations (kg-egress-sync, OGA-775 / OGA-810).
+// Egress-sync manifest declarations.
 //
 // An egress component is the OUTBOUND counterpart of a Source Connector, and
 // the shapes here deliberately mirror SourceConnectorSpec so a kit author moving
@@ -21,8 +21,7 @@ import (
 // derivations — lives in the component's own code behind the egress HTTP
 // contract (see the sibling egress package).
 //
-// These types mirror the platform's internal/domainkit.EgressSyncSpec /
-// EgressEntityTypeSpec / EgressOntologySyncSpec field-for-field so YAML authored
+// These types mirror the platform's own egress declarations field-for-field so YAML authored
 // against either parses identically under both, and a kit author gets the platform
 // installer's field-level errors locally instead of at install time.
 //
@@ -30,12 +29,12 @@ import (
 // the first thing to get right when reading this file. OntologySync pushes the
 // tenant's ontology TYPES (the external system's type catalog); EntitiesSync
 // pushes INSTANCES; RelationshipsSync pushes EDGES between already-pushed
-// instances (OGA-875). Ordering is structural, never declared: ontology always
+// instances. Ordering is structural, never declared: ontology always
 // runs before entities, so a catalog row can never reference an instance; and
 // relationships always run after entities, so an edge can never reference an
 // endpoint that has not yet been pushed and correlated.
 
-// Default batching knobs, mirroring the platform's domainkit defaults. Modest
+// Default batching knobs, mirroring the platform's defaults. Modest
 // on purpose: the scarce resource in an egress run is the EXTERNAL system, not
 // the platform.
 const (
@@ -47,7 +46,7 @@ const (
 // ParentEdgeDirection is the direction in which an owner edge is traversed to
 // reach the owner.
 //
-// The values match ArcadeDB's own out() / in() traversal vocabulary rather than
+// The values match the graph's out / in traversal vocabulary rather than
 // spelling them "outbound" / "inbound", so a declaration reads directly onto the
 // traversal the platform generates for it.
 type ParentEdgeDirection string
@@ -110,8 +109,8 @@ func (d ParentEdgeDirection) Valid() bool {
 // rejected as unaddressable, and the sigil would leak into the parent_refs key the
 // component reads.
 type ParentEdgeSpec struct {
-	// Edge is the relationship type name. It must ALREADY be a legal ArcadeDB
-	// local identifier — see the note on EgressEntityTypeSpec.ParentEdges, where
+	// Edge is the relationship type name. It must ALREADY be a legal graph type
+	// identifier — see the note on EgressEntityTypeSpec.ParentEdges, where
 	// the colon asymmetry against Name is spelled out.
 	Edge string `yaml:"edge"`
 
@@ -230,7 +229,7 @@ func (p *ParentEdgeSpec) UnmarshalYAML(value *yaml.Node) error {
 // is a legal answer, so every record would ship without its references and the
 // run would report success.
 type ReferenceEdgeSpec struct {
-	// Edge is the relationship type name, a legal ArcadeDB local identifier (the
+	// Edge is the relationship type name, a legal graph type identifier (the
 	// same rule as a parent edge; see EgressEntityTypeSpec.ParentEdges).
 	Edge string `yaml:"edge"`
 
@@ -308,8 +307,8 @@ func (r *ReferenceEdgeSpec) UnmarshalYAML(value *yaml.Node) error {
 // push of the declared entity types plus continuous Day-2 change sync.
 type EgressSyncSpec struct {
 	// Name is the component instance name (unique within the kit). It forms the
-	// sidecar registry name {tenant}.{name} and is what an operator passes to
-	// `oga-admin egress sync --component`.
+	// sidecar registry name {tenant}.{name} and is how an operator names the component
+	// when starting an egress sync.
 	Name string `yaml:"name"`
 
 	// ExternalSystem is the system-of-record key — the value the platform
@@ -340,8 +339,8 @@ type EgressSyncSpec struct {
 	// some magic type name means "the catalog".
 	OntologySync []EgressOntologySyncSpec `yaml:"ontology_sync,omitempty"`
 
-	// RelationshipsSync declares the relationship lane (OGA-875, kg-egress-sync
-	// THIRD lane): edges pushed as records with two independently-resolved
+	// RelationshipsSync declares the relationship lane (the third
+	// lane): edges pushed as records with two independently-resolved
 	// endpoints, rather than as a single entity's owner reference.
 	//
 	// It exists because ParentEdges cannot express a many_to_many predicate: an
@@ -393,7 +392,7 @@ type EgressSyncSpec struct {
 
 	// Image is the container image reference (with digest). DEPRECATED as the
 	// declaration site: declare it under container.image instead, consistent
-	// with agents / MCP servers / loaders / source connectors (OGA-637). Still
+	// with agents / MCP servers / loaders / source connectors. Still
 	// honored as a fallback; when both are set container.image wins. Use
 	// EffectiveImage() to resolve.
 	Image string `yaml:"image,omitempty"`
@@ -408,7 +407,7 @@ type EgressSyncSpec struct {
 	// ReceivesOutcomeReport opts this component in to receiving a sync-outcome
 	// report for each RUN it performs, full or delta — the run's counts, reason
 	// tallies, bounded failed-record sample, the source publications it covers,
-	// and the truncation flags carried verbatim from the run report (OGA-917).
+	// and the truncation flags carried verbatim from the run report.
 	// The platform POSTs it to the component's [outcomereport.Path] endpoint.
 	//
 	// A run is NOT keyed to a single ingestion submission: it covers whatever
@@ -419,7 +418,7 @@ type EgressSyncSpec struct {
 	// (no counts) when a run is not started for a publication because auto-run
 	// is off or egress is paused. A CANCELLED run currently
 	// delivers nothing — the workflow context is already done on that path, so the
-	// publish needs separate handling (tracked as OGA-939). `cancelled` is in the
+	// publish needs separate handling, not built yet. `cancelled` is in the
 	// declared status vocabulary so a receiver's parser needs no change when it
 	// arrives.
 	//
@@ -453,7 +452,7 @@ type EgressSyncSpec struct {
 	//
 	// events is DEPRECATED (21 Oct 2026): declare off in a new kit, and move an
 	// existing one to off. The platform removes change delivery by events once
-	// runs started by auto-run are proven in production (OGA-1135); until then
+	// runs started by auto-run are proven in production; until then
 	// events remains the default and keeps working.
 	ChangeDelivery ChangeDelivery `yaml:"change_delivery,omitempty"`
 
@@ -587,7 +586,7 @@ type EgressEntityTypeSpec struct {
 	// independent of Hierarchical: an edge to a DIFFERENT type (equipment to its
 	// containing location) needs a reference but no level walk.
 	//
-	// Each name MUST already be a legal ArcadeDB local identifier — only
+	// Each name MUST already be a legal graph type identifier — only
 	// [a-zA-Z0-9_], and no trailing underscore. Unlike Name above, these are NOT
 	// catalog keys compared as opaque strings: the platform composes them into
 	// type identifiers, and it materializes a predicate under a SANITIZED name
@@ -786,8 +785,8 @@ type EgressRelationshipSyncSpec struct {
 }
 
 // EffectiveImage returns the component's container image, preferring the
-// canonical Container.Image and falling back to the deprecated top-level Image
-// (OGA-637). Every reader of an egress image — validation here, and the
+// canonical Container.Image and falling back to the deprecated top-level Image.
+// Every reader of an egress image — validation here, and the
 // platform's deploy, upgrade image-replace and image-trust paths — resolves
 // through the equivalent helper, so they cannot disagree about where the image
 // lives.
@@ -928,7 +927,7 @@ func (t *EgressEntityTypeSpec) HierarchyEdge() (ParentEdgeSpec, bool) {
 // (spec.egress_syncs[]): unique name, external_system present, at least one
 // entity type, a digest-pinned image, a coherent ontology lane, and coherent
 // per-type edge declarations. It mirrors
-// the platform's domainkit.validateEgressSpecStructure — the checks that need no
+// the platform's structural egress checks — the checks that need no
 // external state — so a kit author gets the same rejection locally that the
 // installer would raise as OGA-EGRS-VAL-1002.
 //
@@ -1065,7 +1064,7 @@ func validateEgressWithdrawal(i int, e *EgressSyncSpec) error {
 //
 // The endpoint names are compared exactly, as the platform's run plan compares
 // them when a run is narrowed to entity types, and as the platform's install
-// check does (OGA-EGRS-VAL-1011, OGA-1145). Neither an anchor of a declared type
+// check does (OGA-EGRS-VAL-1011). Neither an anchor of a declared type
 // nor a class pushed under a declared anchor counts: a rule over an anchor reads
 // every class under it, including classes the entities lane does not push, and a
 // rule over a subclass names its declared anchor instead, which matches every

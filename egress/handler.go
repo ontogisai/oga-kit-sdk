@@ -16,7 +16,7 @@ type Component interface {
 	// system. Called ONCE at startup, AFTER the HTTP server (including
 	// /livez and /healthz) has already started listening.
 	//
-	// Returning an error no longer aborts the process (OGA-874) — it marks the
+	// Returning an error no longer aborts the process — it marks the
 	// component's initial health state as degraded, and the HTTP server keeps
 	// serving regardless. A component that returns an error here MUST ensure
 	// its Health(ctx) method reflects that failure (or a subsequent recovery)
@@ -183,7 +183,7 @@ type EntityWithdrawer interface {
 // verdict. TestConnection forces a fresh check against the external system,
 // bypassing any cache/throttle, and returns the resulting Health.
 //
-// Optional (OGA-874): a Component that does not implement this is probed via
+// Optional: a Component that does not implement this is probed via
 // a plain Health(ctx) call instead by the server's POST /egress/test-connection
 // handler — best-effort, since the SDK cannot force a cache bypass it was
 // never told how to perform. A component with a throttled re-probe pattern

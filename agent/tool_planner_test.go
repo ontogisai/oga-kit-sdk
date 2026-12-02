@@ -315,7 +315,7 @@ func TestPlanAndExecute_PlanExceedsMaxSteps_Truncates(t *testing.T) {
 	}
 }
 
-// TestPlanningSystemPrompt_ExcludesProposalPrompt is the OGA-387 regression
+// TestPlanningSystemPrompt_ExcludesProposalPrompt is the regression
 // guard: the proposal-framed ProactiveReasoning.SystemPrompt must NOT be
 // composed into the JSON tool-planner prompt (it made the model reply in prose
 // and fail plan parsing). Only the planner-safe PlanningContext is composed.
@@ -332,7 +332,7 @@ func TestPlanningSystemPrompt_ExcludesProposalPrompt(t *testing.T) {
 
 	if strings.Contains(prompt, "proactive reasoning agent") ||
 		strings.Contains(prompt, "Output a description and reasoning") {
-		t.Error("planner prompt must NOT contain the proposal-framed SystemPrompt (OGA-387)")
+		t.Error("planner prompt must NOT contain the proposal-framed SystemPrompt")
 	}
 	if !strings.Contains(prompt, "Equipment vocabulary: chiller, AHU, pump.") {
 		t.Error("planner prompt should contain the planner-safe PlanningContext")
@@ -349,7 +349,7 @@ func TestPlanningSystemPrompt_ExcludesProposalPrompt(t *testing.T) {
 func TestPlanningSystemPrompt_NoDomainBlockWhenUnset(t *testing.T) {
 	prompt := PlanningSystemPrompt(sampleProfile(), []string{"kg_search"})
 	if strings.Contains(prompt, "You manage facility equipment.") {
-		t.Error("planner prompt must not include ProactiveReasoning.SystemPrompt when PlanningContext is unset (OGA-387)")
+		t.Error("planner prompt must not include ProactiveReasoning.SystemPrompt when PlanningContext is unset")
 	}
 	// Template still intact.
 	if !strings.HasPrefix(strings.TrimSpace(prompt), "You are a tool planning engine") {
@@ -357,7 +357,7 @@ func TestPlanningSystemPrompt_NoDomainBlockWhenUnset(t *testing.T) {
 	}
 }
 
-// TestRequestPlan_CorrectiveRetryRecoversFromProse verifies the OGA-387
+// TestRequestPlan_CorrectiveRetryRecoversFromProse verifies the
 // self-correcting retry: when the LLM returns prose on the first attempt,
 // RequestPlan retries once with a corrective turn and recovers a valid plan.
 func TestRequestPlan_CorrectiveRetryRecoversFromProse(t *testing.T) {
@@ -445,8 +445,8 @@ func (g *listingGateway) ListTools(context.Context) ([]gateway.ToolSchema, error
 }
 
 // A dependent step of a platform tool keeps the ID field its schema declares,
-// as under v1.0.0, and gets nothing else: no _prior_result, no undeclared field
-// (OGA-1189). The tools are listed once, only because a platform step depends
+// as under v1.0.0, and gets nothing else: no _prior_result, no undeclared field.
+// The tools are listed once, only because a platform step depends
 // on a prior one.
 func TestPlanAndExecute_DependentPlatformStep_GetsDeclaredIDOnly(t *testing.T) {
 	plan := `{"steps":[` +

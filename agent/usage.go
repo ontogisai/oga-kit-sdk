@@ -1,4 +1,4 @@
-// Package agent — token-usage capture helpers (OGA-420).
+// Package agent — token-usage capture helpers.
 package agent
 
 import "github.com/ontogisai/oga-kit-sdk/gateway"
@@ -6,7 +6,7 @@ import "github.com/ontogisai/oga-kit-sdk/gateway"
 // UsageFromGateway converts a gateway.Usage into the agent-package TokenUsage
 // wire type. Returns (zero, false) when the gateway returned no usage, so
 // callers can label the counts as unavailable rather than as a real "0 tokens"
-// (OGA-420: never fabricate usage).
+// (never fabricate usage).
 func UsageFromGateway(u *gateway.Usage) (TokenUsage, bool) {
 	if u == nil {
 		return TokenUsage{}, false

@@ -1,4 +1,4 @@
-// Package mcptools provides a default runtime for domain-kit Tier 3 MCP tool
+// Package mcptools provides a default runtime for a kit's own MCP tool
 // server sidecars — the MCP-tools analogue of the agent package's
 // DefaultRuntime.
 //
@@ -6,7 +6,7 @@
 // the runtime provides everything else:
 //
 //   - An authenticated Platform Access Gateway client (workload token minted +
-//     rotated from the OGA-404 bootstrap env via gateway.NewClientFromEnv), so
+//     rotated from the bootstrap env via gateway.NewClientFromEnv), so
 //     a handler's internal kg_* calls authenticate without the kit wiring auth.
 //   - The MCP JSON-RPC 2.0 transport at POST /mcp (tools/list, tools/call,
 //     ping), with the MCP content result envelope and isError on handler error.
@@ -33,7 +33,6 @@
 // # Platform contract
 //
 // The platform MCP Tool Server's catalog proxies an agent's tools/call to this
-// sidecar's POST /mcp endpoint with X-Tenant-ID set from the caller's JWT (see
-// internal/mcptoolserver CatalogAPI). The runtime mirrors that contract so kit
+// sidecar's POST /mcp endpoint with X-Tenant-ID set from the caller's token. The runtime mirrors that contract so kit
 // tools are reachable end-to-end once registered.
 package mcptools

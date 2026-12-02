@@ -29,7 +29,7 @@ func subEvent(t *testing.T, evtType agent.EventType, payload any) string {
 }
 
 // TestPipeline_Delegation_StreamsAndObserves verifies the reactive delegation
-// path (OGA-419 G3): when the planner selects a delegation tool, the loop emits
+// path: when the planner selects a delegation tool, the loop emits
 // task/agent_call, streams + re-parents the sub-agent's events, emits
 // task/agent_result, and feeds the sub-agent's answer back as the turn's
 // observation.
@@ -225,7 +225,7 @@ func jsonContains(t *testing.T, payload any, substr string) bool {
 }
 
 // TestEffectiveDelegations_ProfileConfig verifies the default-opt-out,
-// config-driven Knowledge Agent delegation wiring (OGA-419): the KA delegation
+// config-driven Knowledge Agent delegation wiring: the KA delegation
 // is added only when spec.reactive_delegation.knowledge_agent is true, is
 // absent otherwise, and is deduplicated against an explicit handler-option
 // delegation for the same tool.

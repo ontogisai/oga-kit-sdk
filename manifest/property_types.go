@@ -8,14 +8,13 @@ import (
 
 // supportedPropertyTypes is the canonical set of ontology property-type tokens
 // the platform can represent. It MIRRORS the platform's single canonical
-// property-type table (oga-platform internal/domainkit/proptypes.go,
-// propertyTypeTable, OGA-569) so a kit author gets the SAME fail-closed
+// property-type table so a kit author gets the SAME fail-closed
 // rejection locally that they would hit at install/upload time on a tenant's
-// platform (the OGA-294 pattern for spec.policies, applied to ontology
+// platform (the pattern for spec.policies, applied to ontology
 // property types).
 //
 // Keys are the lowercased/trimmed token. The platform maps each of these to a
-// concrete semantic ontology type AND an ArcadeDB DDL type; the SDK only needs
+// concrete semantic ontology type AND a storage type; the SDK only needs
 // to know which tokens are REPRESENTABLE, so it keeps the set (not the target
 // types). When the platform table gains or drops a token, update this set in
 // the same change — the two must not drift.
@@ -43,7 +42,7 @@ var supportedPropertyTypes = map[string]struct{}{
 	"datetime": {}, "timestamp": {},
 	// Constrained string (the manifest `values:` list is the constraint).
 	"enum": {},
-	// Ordered list of strings → ArcadeDB LIST.
+	// Ordered list of strings.
 	"string_array": {},
 	// Geospatial (stored as GeoJSON/WKT text).
 	"geo_point": {}, "geopoint": {}, "point": {}, "geo_polygon": {},

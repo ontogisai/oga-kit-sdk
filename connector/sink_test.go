@@ -63,7 +63,7 @@ func TestHTTPTimeseriesSink_IntakeErrorSurfaces(t *testing.T) {
 	}
 }
 
-// The intake's error body is quoted at most 512 bytes (OGA-1036).
+// The intake's error body is quoted at most 512 bytes.
 func TestHTTPTimeseriesSink_IntakeErrorBodyIsCapped(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)

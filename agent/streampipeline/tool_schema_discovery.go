@@ -11,7 +11,7 @@ import (
 )
 
 // toolSchemaLister is the optional capability a PlatformAccess implementation
-// advertises when it can discover MCP tool input schemas (OGA-431). The real
+// advertises when it can discover MCP tool input schemas. The real
 // *gateway.PlatformGatewayClient implements it via the gateway's tool-discovery
 // endpoint; adapters that cannot discover schemas (e.g. the platform Knowledge
 // Agent's direct MCP adapter, which already supplies schemas by another path,
@@ -50,7 +50,7 @@ func newToolSchemaCache() *toolSchemaCache {
 // gateway did not return a schema for are omitted (they still render as bare
 // names in the palette). When the gateway does not support discovery, or
 // discovery fails, it returns nil — the planner then falls back to the
-// pre-OGA-431 names-only behavior rather than blocking the request.
+// earlier names-only behavior rather than blocking the request.
 func (c *toolSchemaCache) schemasFor(ctx context.Context, gw PlatformAccess, names []string) []agent.ToolSchema {
 	if gw == nil || len(names) == 0 {
 		return nil
@@ -114,7 +114,7 @@ func (c *toolSchemaCache) load(ctx context.Context, lister toolSchemaLister) map
 			Name:        t.Name,
 			Description: t.Description,
 			InputSchema: t.InputSchema,
-			Mutates:     t.Mutates, // OGA-446 confirm-before-write signal
+			Mutates:     t.Mutates, // confirm-before-write signal
 		}
 	}
 	c.byName = byName

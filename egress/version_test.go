@@ -61,7 +61,7 @@ func TestEntityVersion_CompareIgnoresSubMillisecondDigits(t *testing.T) {
 	}
 }
 
-// The wire shape is the one kg-egress-sync D11 specifies:
+// The wire shape:
 // "version": {"created_at": "...Z", "version_no": 7}.
 func TestEntityVersion_WireShape(t *testing.T) {
 	e := Entity{ID: "eq-1", EntityType: "Equipment", Version: ver("2026-10-17T05:09:39.832Z", 7)}
@@ -139,7 +139,7 @@ func TestEntityVersion_OrderProperties(t *testing.T) {
 	})
 }
 
-// kg-egress-sync Property 30: a component that applies IsStale ends at the
+// A component that applies IsStale ends at the
 // greatest version delivered, whatever the arrival order.
 func TestEntityVersion_LastWriterIsTheGreatest(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {

@@ -85,7 +85,7 @@ func (g *dispatchGateway) serve(t *testing.T) *httptest.Server {
 
 // A message/send question to a kit that wires NewProactiveMessageHandler (as
 // every kit's main.go does) is answered by the ReAct loop, not by the one-shot
-// PlanAndExecute (OGA-1189): the model gets the next-step decision prompt and
+// PlanAndExecute: the model gets the next-step decision prompt and
 // never the tool-planning prompt, the tool runs with exactly the planned
 // arguments, and the reply is the streamed answer. Driven through
 // DefaultRuntime.HandleMessage and the real gateway client, so it fails if the

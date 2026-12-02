@@ -14,7 +14,7 @@ import (
 // (agent.ConnectRuntimeDeps): a loader or a source connector on
 // transfer.HTTPCommitClient, a time-series sink, or any other direct caller.
 //
-// When the Sidecar Manager has injected a bootstrap identity
+// When the platform has set a bootstrap identity
 // (AGENT_BOOTSTRAP_KIND set: "k8s_sa" on Kubernetes, "secret" elsewhere), it
 // mints a platform workload token at {gatewayURL}/auth/token/issue and renews
 // it in memory at 50% of its lifetime, returning:
@@ -30,7 +30,7 @@ import (
 // The caller then sends no Authorization header, and the Platform Gateway
 // refuses its requests with 401: the gateway has no tokenless mode.
 //
-// AGENT_REGISTRATION_ID ("{tenant}.{name}", manager-injected) is the identity
+// AGENT_REGISTRATION_ID ("{tenant}.{name}", platform-set) is the identity
 // the mint endpoint authorizes the bootstrap credential against.
 //
 // Renewal runs until stop is called or ctx ends: pass a context that lives as

@@ -452,8 +452,8 @@ func TestHTTPCommitClient_EmptyProviderTokenNoHeader(t *testing.T) {
 }
 
 // An error answer is read up to 64 KiB, and the error text quotes at most
-// 512 bytes of it: the platform's ceiling for a body quoted in an error
-// (OGA-1036). A proxy in front of the gateway can answer with any size.
+// 512 bytes of it: the platform's ceiling for a body quoted in an error.
+// A proxy in front of the gateway can answer with any size.
 func TestHTTPCommitClient_ErrorBodyIsBounded(t *testing.T) {
 	t.Parallel()
 	big := strings.Repeat("x", 200<<10)

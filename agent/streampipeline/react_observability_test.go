@@ -11,7 +11,7 @@ import (
 )
 
 // actionDecision mirrors the proactive action-decision shape: reasoning is a
-// STRING (not an array) — the schema constraint that drives OGA-423 Gap 2B.
+// STRING (not an array) — the schema constraint behind the reasoning-array coercion.
 type actionDecision struct {
 	ActionType string `json:"action_type"`
 	Reasoning  string `json:"reasoning"`
@@ -35,7 +35,7 @@ func oneToolPlanner() *scriptedPlanner {
 	return &scriptedPlanner{steps: []ToolPlanStep{{Name: "s0", ToolName: "kg_get_entity", Arguments: map[string]any{"id": "e1"}}}}
 }
 
-// TestRunSync_SchemaRetry_DoesNotReRunTools is the OGA-423 Gap 2A acceptance
+// TestRunSync_SchemaRetry_DoesNotReRunTools is the acceptance
 // test: when attempt 1's assembled output fails schema validation, RunSync
 // re-issues ONLY the assembly call against the already-gathered transcript — it
 // must NOT re-run the ReAct loop or re-execute any tool.
@@ -90,7 +90,7 @@ func TestRunSync_NoRetry_RunsToolsAndAssemblesOnce(t *testing.T) {
 	}
 }
 
-// TestRunSync_ReasoningArrayCoercion is the OGA-423 Gap 2B acceptance test: an
+// TestRunSync_ReasoningArrayCoercion is the acceptance test: an
 // action decision whose `reasoning` is emitted as a JSON array of strings
 // validates on the FIRST attempt (no retry) because validateAndUnmarshal coerces
 // it into a newline-joined string.
@@ -147,7 +147,7 @@ func TestCoerceReasoningArray(t *testing.T) {
 	})
 }
 
-// TestRunSync_PerTurnReactLog_UnderAgentTrace is the OGA-423 Gap 1 acceptance
+// TestRunSync_PerTurnReactLog_UnderAgentTrace is the acceptance
 // test: with OGA_AGENT_TRACE=1, the synchronous (proactive) path logs the
 // turn-by-turn ReAct events — Thought / action / observation — not just the
 // final assembly prompt.

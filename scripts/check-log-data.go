@@ -1,6 +1,6 @@
 //go:build ignore
 
-// check-log-data.go — OGA-1036, copied into the kit SDK by OGA-1134
+// check-log-data.go — the SDK's copy of the platform's log-data guard
 //
 // A tripwire for log statements that would write user or customer data to the
 // logs of a kit sidecar (and of the platform's Knowledge Agent, which links the
@@ -16,7 +16,7 @@
 //
 // It is a denylist over attribute keys. It cannot see a value that carries data
 // under an innocent key ("error", err with a response body in it); that is on
-// the author, and internal/redact is the SDK's tool for it.
+// the author, and the SDK's redact package is the tool for it.
 //
 // Keys are found in three shapes: passed to the call directly
 // (logger.Info(msg, "text", s), or slog.String("text", s)), appended to a
@@ -36,14 +36,14 @@
 //
 //	// log-data:approved <approver> <date or ticket>: <why this data must be logged>
 //
-// The annotation is the operator's approval made visible in review
-// (.kiro/steering/shared/tenant-data-privacy.md). An attribute whose value is
+// The annotation is the operator's approval made visible in review.
+// An attribute whose value is
 // len(...), a comparison, or a logsafe.* call is a size, a flag or a redaction,
 // not the data, and passes without one.
 //
-// This file is a copy. The original is the platform's scripts/check-log-data.go
-// (oga-platform). The copy lives here because this repository is public and
-// the platform's shared tools are not. A change to the denylist, the annotation
+// This file is a copy. The original is the platform's
+// guard. The copy lives here because this repository is public and the
+// platform's tools are not. A change to the denylist, the annotation
 // rule or the detector is made in both, in the same change; only scanDirs and
 // this header differ.
 //
@@ -152,7 +152,6 @@ func main() {
 	fmt.Println("Log an id, a count, a length or a logsafe.* form instead. If the data itself is")
 	fmt.Println("needed, get the operator's approval and annotate the call:")
 	fmt.Println("  // log-data:approved <approver> <date or ticket>: <reason>")
-	fmt.Println("See .kiro/steering/shared/tenant-data-privacy.md (OGA-1036).")
 	os.Exit(1)
 }
 
@@ -361,8 +360,8 @@ var notLoggers = map[string]bool{"http": true, "status": true, "errors": true, "
 
 // messageIndex is where slog puts the message for a method: Debug/Info/Warn/
 // Error take (msg, args...), the *Context forms (ctx, msg, args...), and
-// Log/LogAttrs (ctx, level, msg, args...). The Temporal workflow logger shares
-// the first shape.
+// Log/LogAttrs (ctx, level, msg, args...). A workflow logger with that
+// signature shares the first shape.
 func messageIndex(method string) int {
 	switch {
 	case method == "Log" || method == "LogAttrs":
@@ -492,7 +491,7 @@ func f(email, prompt string, n int, logger *slog.Logger) {
 	slog.InfoContext(nil, msg, "system_prompt", prompt)
 	slog.Default().Log(nil, slog.LevelInfo, msg, "phone", email)
 
-	// Appended to a slice spread into the call (OGA-1134).
+	// Appended to a slice spread into the call.
 	base := []any{"tenant_id", "t", "seq", n}
 	logger.InfoContext(nil, "appended", append(base, "text", prompt)...)
 	logger.InfoContext(nil, "appended across lines", append(base,
@@ -501,7 +500,7 @@ func f(email, prompt string, n int, logger *slog.Logger) {
 	logger.Info("appended attr", append(base, slog.String("thought", prompt))...)
 	logger.Info("appended spread", append(base, []any{"answer", prompt}...)...)
 
-	// Built before the call and spread into it (OGA-1134).
+	// Built before the call and spread into it.
 	attrs := []any{"query", prompt}
 	logger.Info("prebuilt", attrs...)
 	var held = []any{"tenant_id", "t", "comment", prompt}
@@ -527,7 +526,7 @@ import (
 func f(email, prompt string, n int, logger *slog.Logger, fromCaller []any) {
 	slog.Info("email sent", "tenant_id", "t", "count", n)
 	slog.Info("lengths", "prompt", len(prompt), "has_email", email != "")
-	// log-data:approved philip 2026-10-08 OGA-1036: synthetic test of the annotation
+	// log-data:approved philip 2026-10-08: synthetic test of the annotation
 	slog.Info("approved", "email", email)
 	slog.Info("msg only")
 	slog.Warn("fallback", "intent", "prompt", "locale", "en-US")
@@ -536,13 +535,13 @@ func f(email, prompt string, n int, logger *slog.Logger, fromCaller []any) {
 	base := []any{"tenant_id", "t", "seq", n}
 	logger.Info("allowed keys", append(base, "tool", "kg_get_entity", "steps", n)...)
 	logger.Info("a size", append(base, "text_length", len(prompt), "text", len(prompt))...)
-	// log-data:approved philip 2026-10-20 OGA-1134: synthetic test of the annotation on an appended key
+	// log-data:approved philip 2026-10-20: synthetic test of the annotation on an appended key
 	logger.Info("approved append", append(base, "text", prompt)...)
 	logger.Info("approved append, multi-line", append(base,
-		// log-data:approved philip 2026-10-20 OGA-1134: synthetic test of an annotation inside the call
+		// log-data:approved philip 2026-10-20: synthetic test of an annotation inside the call
 		"args", prompt)...)
 	attrs := []any{
-		// log-data:approved philip 2026-10-20 OGA-1134: synthetic test of an annotation in a prebuilt slice
+		// log-data:approved philip 2026-10-20: synthetic test of an annotation in a prebuilt slice
 		"query", prompt,
 	}
 	logger.Info("approved prebuilt", attrs...)

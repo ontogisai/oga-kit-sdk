@@ -245,7 +245,7 @@ func (tm *TokenManager) doMint(ctx context.Context) (string, time.Time, error) {
 }
 
 // errorBodySummary reads an error response up to 64 KiB and returns at most
-// redact.MaxQuotedBody bytes of it for an error message (OGA-1036). The
+// redact.MaxQuotedBody bytes of it for an error message. The
 // gateway's answer is its own error JSON; anything between the sidecar and the
 // gateway can answer with more.
 func errorBodySummary(body io.Reader) string {

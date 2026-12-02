@@ -46,9 +46,9 @@ type Writer interface {
 
 	// WriteRelationshipType emits one relationship (edge) type
 	// definition. Used by kind=ontology loaders that register edge
-	// types dynamically (OGA-659) — symmetric with WriteEntityType.
+	// types dynamically — symmetric with WriteEntityType.
 	// The platform merges these into the active ontology's relationship
-	// types (it never blindly carries them forward — OGA-564) and
+	// types (it never blindly carries them forward) and
 	// materializes the {tenant}_RelationshipTypeDef projection.
 	WriteRelationshipType(ctx context.Context, t RelationshipTypeDef) error
 
@@ -161,7 +161,7 @@ type CompleteRequest struct {
 
 	// UpstreamRef is an OPAQUE correlation handle the submitter chooses, which
 	// the platform stores with the job and echoes back verbatim on the
-	// sync-outcome report and on loader.status (OGA-917).
+	// sync-outcome report and on loader.status.
 	//
 	// It exists so a connector can tie a report back to the upstream version
 	// that produced it — an export timestamp, a changeset id, a content
@@ -173,7 +173,7 @@ type CompleteRequest struct {
 	// refused submission, because it correlates to the wrong thing.
 	//
 	// Optional. Absent stays absent; the platform never synthesises a value. A
-	// platform predating OGA-917 ignores the field, so setting it is safe
+	// platform that predates the field ignores it, so setting it is safe
 	// against an older deployment.
 	//
 	// One submission is one artifact, so several artifacts that belong to one
@@ -208,13 +208,13 @@ type CompleteResponse struct {
 //
 // The variadic is retained on NewWriter / NewDataWriter / NewOntologyWriter so an
 // option can be added without breaking those three signatures. (An earlier
-// WithEdgeCompleteness was removed in OGA-930 when the platform stopped reading the
+// WithEdgeCompleteness was removed when the platform stopped reading the
 // artifact's assertion — it is declared in the kit manifest now.)
 type WriterOption func(*bufferedWriter)
 
 // WithUpstreamRef sets the opaque correlation handle carried on every artifact
 // this writer commits, echoed back on the sync-outcome report and on
-// loader.status (OGA-917). See [CompleteRequest.UpstreamRef].
+// loader.status. See [CompleteRequest.UpstreamRef].
 //
 // Set it per upstream version, which is why it belongs on the writer rather than
 // on a single Commit: a connector that spreads one version across several
@@ -517,7 +517,7 @@ func (w *bufferedWriter) Close(ctx context.Context) (*Receipt, error) {
 		// correlation handle fails here rather than after the body has been
 		// uploaded, because the platform rejects it too and truncating a
 		// correlation handle is worse than refusing one. (The mechanism predates
-		// it — WithEdgeCompleteness used it before OGA-930 moved that assertion
+		// it — WithEdgeCompleteness used it before the platform moved that assertion
 		// into the kit manifest.)
 		w.closed = true
 		_ = w.releaseBody()

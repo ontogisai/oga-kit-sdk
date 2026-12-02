@@ -15,7 +15,7 @@ import (
 //     it into the platform's ontology types via the gateway. Without this
 //     step the customer's data has no schema to attach to.
 //
-//   - KindData — runs at oga-admin import time. By then the active
+//   - KindData — runs when an operator imports data. By then the active
 //     ontology already exists; the loader parses source data into vertices
 //     and edges and persists them through the gateway.
 //
@@ -36,7 +36,7 @@ const (
 	KindOntology LoaderKind = "ontology"
 
 	// KindData declares a loader that produces vertices and edges. Invoked
-	// when an operator runs oga-admin import.
+	// when an operator imports data.
 	KindData LoaderKind = "data"
 )
 
@@ -304,6 +304,6 @@ type PassSpec struct {
 	EntryKinds []string
 
 	// Description is an operator-facing one-liner shown in
-	// oga-admin import status output.
+	// the import's status.
 	Description string
 }

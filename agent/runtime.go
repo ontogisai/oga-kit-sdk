@@ -30,7 +30,7 @@ type AgentRuntime interface {
 //
 // The event argument is the typed StreamEvent envelope defined in events.go.
 // httpStreamWriter (in serve.go) marshals it to SSE wire format; in-process
-// consumers (Frontier mux.AddSource) consume the typed struct directly.
+// consumers use the typed struct directly.
 type StreamWriter interface {
 	// WriteEvent sends a single SSE event to the client.
 	WriteEvent(ctx context.Context, event *StreamEvent) error

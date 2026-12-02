@@ -1,13 +1,13 @@
 // Package kitlog standardizes structured logging for domain-kit sidecars
 // (agents, MCP tool servers, data/ontology loaders, source connectors) so their
-// logs match the oga-platform baseline — JSON to stdout, level from the
+// logs match the platform's baseline — JSON to stdout, level from the
 // environment, seeded with the common kit identity fields (tenant_id, kit_id,
 // component, registration_id) — and therefore correlate with platform logs.
 //
 // # One-line setup
 //
 // Call [Init] as the first statement in a kit sidecar's main(). It reads the
-// Sidecar-Manager-injected environment, builds the standardized logger, seeds
+// environment the platform sets on the sidecar, builds the standardized logger, seeds
 // the identity fields, and installs it as slog.Default():
 //
 //	func main() {

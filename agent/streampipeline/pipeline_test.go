@@ -22,7 +22,7 @@ type fakeGateway struct {
 	callToolCalls   []callToolCall
 	completionCalls int
 
-	// OGA-420 additive test hooks (default nil → no behavior change):
+	// Additive test hooks (default nil → no behavior change):
 	//   completionUsage — attached to every non-streaming ChatCompletion response.
 	//   streamUsage     — emitted as a final usage-bearing chunk by ChatCompletionStream.
 	//   chatReqs        — records every request so tests can assert model/temperature passthrough.
@@ -32,13 +32,13 @@ type fakeGateway struct {
 
 	// streamChunksSeq, when non-empty, supplies a DISTINCT chunk-set per
 	// ChatCompletionStream call (clamped to the last set once exhausted). Lets a
-	// test return bad JSON on the first assembly and good JSON on the retry
-	// (OGA-423 Gap 2A). When nil, streamChunks is used for every call.
+	// test return bad JSON on the first assembly and good JSON on the retry.
+	// When nil, streamChunks is used for every call.
 	streamChunksSeq [][]string
 	streamCallIdx   int
 
 	// delegateRaw holds JSON-encoded sub-agent StreamEvents yielded by
-	// InvokeAgentStream (OGA-419 G3 delegation tests). delegateErr, when set,
+	// InvokeAgentStream (delegation tests). delegateErr, when set,
 	// is returned instead. delegateCalls records the agent names invoked.
 	delegateRaw   []string
 	delegateErr   error
@@ -105,7 +105,7 @@ func (f *fakeGateway) ChatCompletionStream(_ context.Context, req *gateway.ChatC
 			},
 		}
 	}
-	// Final usage-bearing chunk (OGA-420), emitted when configured + requested.
+	// Final usage-bearing chunk, emitted when configured + requested.
 	if f.streamUsage != nil && req != nil && req.StreamOptions != nil && req.StreamOptions.IncludeUsage {
 		ch <- &gateway.ChatChunk{Usage: f.streamUsage}
 	}
@@ -130,7 +130,7 @@ func (f *fakeGateway) InvokeAgentStream(_ context.Context, agentName string, _ a
 	return ch, nil
 }
 
-// scriptedPlanner is a Planner test double (OGA-419). It yields the configured
+// scriptedPlanner is a Planner test double. It yields the configured
 // steps one per turn (indexed by len(PlanState.History) — the loop appends one
 // observation per turn, including skips), then signals Done. The narrative is
 // attached to the first turn only. When err is set it is returned on errOnTurn.
@@ -211,7 +211,7 @@ func TestPipeline_PlanWithSteps(t *testing.T) {
 		agent.EventTypeArtifact,
 		agent.EventTypeArtifact, // 2 chunks
 		agent.EventTypeCitation, // consolidated
-		agent.EventTypeUsage,    // per-request aggregate (OGA-420)
+		agent.EventTypeUsage,    // per-request aggregate
 		agent.EventTypeStatus,
 	}
 	if !sequenceMatches(types, want) {
@@ -361,7 +361,7 @@ func TestPipeline_EmptyPlan_PlainAnswer(t *testing.T) {
 	}
 }
 
-// TestPipeline_PlannerError_FallsBackToPlainAnswer verifies the OGA-368
+// TestPipeline_PlannerError_FallsBackToPlainAnswer verifies the
 // behavior: a non-fatal planner failure (e.g. the LLM returned prose instead
 // of JSON) degrades to a plain LLM answer instead of failing the task. The
 // pipeline must emit a reasoning event explaining the degraded path, stream
@@ -417,7 +417,7 @@ func TestPipeline_PlannerError_FallsBackToPlainAnswer(t *testing.T) {
 // TestPipeline_PlannerError_AssemblyAlsoFails_EmitsFailed verifies that the
 // fallback does not mask a genuine transport failure: when planning fails AND
 // the subsequent plain-answer assembly call also fails (gateway down), the
-// pipeline surfaces task/status{failed} (per OGA-368 acceptance criteria).
+// pipeline surfaces task/status{failed}.
 func TestPipeline_PlannerError_AssemblyAlsoFails_EmitsFailed(t *testing.T) {
 	gw := &fakeGateway{
 		// No stream chunks → ChatCompletionStream errors → falls through to
@@ -443,7 +443,7 @@ func TestPipeline_PlannerError_AssemblyAlsoFails_EmitsFailed(t *testing.T) {
 
 // TestPipeline_PlannerError_ContextCancelled_EmitsFailed verifies that a
 // planner failure under a cancelled context is terminal — the pipeline does
-// NOT attempt a fallback and surfaces task/status{failed} (per OGA-368).
+// NOT attempt a fallback and surfaces task/status{failed}.
 func TestPipeline_PlannerError_ContextCancelled_EmitsFailed(t *testing.T) {
 	gw := &fakeGateway{streamChunks: []string{"should not be used"}}
 	planner := &scriptedPlanner{err: context.Canceled}
@@ -507,7 +507,7 @@ func sequenceMatches(got, want []agent.EventType) bool {
 }
 
 // TestPipeline_DependentStep_SendsOnlyPlannedAndDeclaredKeys pins what a
-// dependent step sends a platform tool (OGA-1189): the planned arguments with
+// dependent step sends a platform tool: the planned arguments with
 // their placeholders resolved, plus an ID field only when the tool's discovered
 // schema declares it. Nothing else: no _prior_result (no handler reads it), no
 // entity_id or source_id the tool does not take. The platform refuses an

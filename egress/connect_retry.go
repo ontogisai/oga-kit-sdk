@@ -1,6 +1,6 @@
 package egress
 
-// Background Connect retry (OGA-874).
+// Background Connect retry.
 //
 // Binding the listener before Connect stopped a transient external outage from
 // crash-looping the container, but on its own it left a component that failed

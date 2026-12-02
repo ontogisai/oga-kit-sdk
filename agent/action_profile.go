@@ -16,8 +16,6 @@ import (
 // The proactive handler converts the validated strings to the typed enums when
 // it builds the gateway.SubmitActionInput. Validation happens at load time
 // (see action_validation.go).
-//
-// Spec: .kiro/specs/proactive-action-handling/design.md — "Action Schema".
 
 // ActionDef declares one proactive action an agent may propose.
 type ActionDef struct {
@@ -50,7 +48,7 @@ type ActionDef struct {
 	Triggers []TriggerDef `yaml:"triggers,omitempty"`
 
 	// SummaryFields is the OPTIONAL curated set of outcome-entity property
-	// names surfaced in the post-decision resolution summary (OGA-382) — e.g.
+	// names surfaced in the post-decision resolution summary — e.g.
 	// ["assignee", "due_date", "priority"] for a work-order action. The
 	// SummarizeResolution workflow step reads these from the created entity to
 	// populate ResolvedEntityRef.KeyProps. When empty, the platform falls back

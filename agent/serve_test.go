@@ -175,7 +175,7 @@ func TestMessageSend_NumericID(t *testing.T) {
 	srv := newTestServer(rt)
 	defer srv.Close()
 
-	// Test with numeric ID (as sent by agentgateway Playground)
+	// Test with numeric ID (as some A2A clients send)
 	body := `{"jsonrpc":"2.0","id":42,"method":"message/send","params":{"message":{"role":"user","parts":[{"text":"hi"}]}}}`
 	resp, err := http.Post(srv.URL+"/", "application/json", strings.NewReader(body))
 	if err != nil {
@@ -260,7 +260,7 @@ func TestMethodNotFound(t *testing.T) {
 	}
 }
 
-// TestApplyHeaderFallbacks verifies the OGA-446 gateway-strip fallback: the
+// TestApplyHeaderFallbacks verifies the gateway-strip fallback: the
 // X-Pending-Action-Context header is folded into message metadata when the body
 // omitted it, and never overwrites a value the body already carried.
 func TestApplyHeaderFallbacks(t *testing.T) {

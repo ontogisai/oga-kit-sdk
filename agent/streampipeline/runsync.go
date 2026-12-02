@@ -44,7 +44,7 @@ func RunSync[T any](
 }
 
 // RunSyncWithUsage is RunSync that also returns the per-request token-usage
-// aggregate (OGA-420) summed across the initial attempt and the stricter
+// aggregate summed across the initial attempt and the stricter
 // validation retry (both cost tokens). usageAvailable is false when the proxy
 // reported no usage on any attempt — the counts are then zero and must not be
 // read as a real "0 tokens". The proactive path uses this to log/meter the cost
@@ -71,7 +71,7 @@ func RunSyncWithUsage[T any](
 
 	// Gather evidence ONCE. The ReAct loop + tools run exactly one time; a
 	// schema-validation retry below re-assembles against this SAME transcript
-	// rather than re-running tools (OGA-423 Gap 2A).
+	// rather than re-running tools.
 	results, citations, du, da, err := p.gatherSync(ctx, deps, input, planner)
 	acc(du, da)
 	if err != nil {
@@ -113,7 +113,7 @@ func RunSyncWithUsage[T any](
 // Knowledge Agent's synchronous message/send path, or any non-streaming channel
 // (Telegram, etc.). Both this and RunSync[T] share the same underlying drain,
 // so a non-streaming caller exercises the exact same ReAct loop as the
-// streaming path — there is one engine, not two (OGA-419).
+// streaming path — there is one engine, not two.
 //
 // Errors propagate from the pipeline (planning/assembly transport failures).
 // An empty answer with nil error means the loop produced no artifact text
@@ -133,7 +133,7 @@ func RunText(
 }
 
 // RunTextWithUsage is RunText that also returns the per-request token-usage
-// aggregate (OGA-420) so a non-streaming caller (e.g. the platform Knowledge
+// aggregate so a non-streaming caller (e.g. the platform Knowledge
 // Agent's synchronous message/send path) can record it on the
 // observability/metering path. usageAvailable is false when the proxy reported
 // no usage — the counts are then zero and must not be read as a real "0 tokens".
@@ -188,7 +188,7 @@ func validateAndUnmarshal[T any](raw string, schema *jsonschema.Schema) (T, erro
 		return zero[T](), fmt.Errorf("unmarshal generic: %w", err)
 	}
 
-	// Defense-in-depth normalization (OGA-423 Gap 2B): coerce a top-level
+	// Defense-in-depth normalization: coerce a top-level
 	// "reasoning" emitted as an array of strings (a common LLM tic when the
 	// prompt suggests bullet points) into a single newline-joined string so it
 	// satisfies a string-typed schema without forcing a stricter retry. No-op
@@ -224,7 +224,7 @@ func validateAndUnmarshal[T any](raw string, schema *jsonschema.Schema) (T, erro
 // array of strings into a single newline-joined string, returning true when it
 // changed the map. It is a no-op when "reasoning" is absent, not an array, or
 // not composed entirely of strings (so a schema that legitimately wants an
-// array is left untouched). See OGA-423 Gap 2B.
+// array is left untouched).
 func coerceReasoningArray(m map[string]any) bool {
 	v, ok := m["reasoning"]
 	if !ok {
@@ -273,8 +273,8 @@ func zero[T any]() T {
 //
 // The library's own message is NOT used: for pattern and format failures it
 // quotes the offending instance value, which here is a fragment of LLM output
-// grounded on tenant data, and the error is logged at WARN and ERROR
-// (OGA-1036). Locations and keywords come from the kit's schema, not the data.
+// grounded on tenant data, and the error is logged at WARN and ERROR.
+// Locations and keywords come from the kit's schema, not the data.
 func schemaErrorSummary(err error) string {
 	ve, ok := errors.AsType[*jsonschema.ValidationError](err)
 	if !ok {

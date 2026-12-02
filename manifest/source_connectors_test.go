@@ -17,7 +17,7 @@ func baseManifestWithConnectors(conns []SourceConnectorSpec) *KitManifest {
 func TestValidate_SourceConnectors_Valid(t *testing.T) {
 	m := baseManifestWithConnectors([]SourceConnectorSpec{{
 		Name:  "fm-wo-connector",
-		Image: "ghcr.io/ontogisai/oga-kit-built-environment/fm-wo-connector@sha256:abc",
+		Image: "ghcr.io/acme/fm-wo-connector@sha256:abc",
 		Bindings: []SourceBindingSpec{
 			{ID: "wo-status", ExternalSystem: "contract_wo_mgmt", SourceType: "wo_status_feed", Modes: []string{"webhook"}},
 			{ID: "wo-metrics", ExternalSystem: "contract_wo_mgmt", SourceType: "wo_metric_stream", Modes: []string{"poll"},
@@ -30,12 +30,12 @@ func TestValidate_SourceConnectors_Valid(t *testing.T) {
 }
 
 // TestValidate_SourceConnectors_ContainerImage proves the canonical location
-// for a connector image is container.image (OGA-637): a connector declaring
+// for a connector image is container.image: a connector declaring
 // the image ONLY under container.image validates, matching agents/MCP/loaders.
 func TestValidate_SourceConnectors_ContainerImage(t *testing.T) {
 	m := baseManifestWithConnectors([]SourceConnectorSpec{{
 		Name:      "fm-wo-connector",
-		Container: SidecarContainerSpec{Image: "ghcr.io/ontogisai/oga-kit-built-environment/fm-wo-connector@sha256:abc", Port: 8500},
+		Container: SidecarContainerSpec{Image: "ghcr.io/acme/fm-wo-connector@sha256:abc", Port: 8500},
 		Bindings:  []SourceBindingSpec{{ID: "wo-status", ExternalSystem: "contract_wo_mgmt", SourceType: "wo_status_feed", Modes: []string{"webhook"}}},
 	}})
 	if err := Validate(m); err != nil {
@@ -66,8 +66,7 @@ func TestSourceConnectorSpec_EffectiveImage(t *testing.T) {
 // TestParse_SourceConnectorContainerEnv proves the strict decoder (Parse uses
 // KnownFields(true)) accepts a source connector's container.env block and
 // decodes it — so a kit can deliver per-tenant connector config such as
-// WO_MGMT_URL via a secret:// reference (continuous-ingress-connectors,
-// OGA-437) without the strict parse rejecting the unknown field.
+// UPSTREAM_URL via a secret:// reference without the strict parse rejecting the unknown field.
 func TestParse_SourceConnectorContainerEnv(t *testing.T) {
 	y := `
 api_version: ontogis.ai/v1
@@ -79,7 +78,7 @@ spec:
   platform_version: ">=1.0.0"
   source_connectors:
     - name: wo-connector
-      image: ghcr.io/ontogisai/oga-kit-built-environment/wo-connector:1.0.0
+      image: ghcr.io/acme/wo-connector:1.0.0
       container:
         env:
           WO_MGMT_URL: "secret://wo-mgmt-url"
@@ -107,7 +106,7 @@ spec:
 }
 
 // TestParse_RefusesCredentialRefs pins that the removed credential_refs field
-// is refused on both roles that had it (OGA-1154): a kit declares a credential
+// is refused on both roles that had it: a kit declares a credential
 // as a secret:// env value, and the strict parse names the field instead of
 // dropping it, so a kit that still declares one finds out before upload.
 func TestParse_RefusesCredentialRefs(t *testing.T) {

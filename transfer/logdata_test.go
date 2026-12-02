@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// OGA-1036: a network failure on the presigned PUT returned a *url.Error whose
+// A network failure on the presigned PUT returned a *url.Error whose
 // text is the full presigned URL, i.e. a working credential, and the connector
 // and loader servers log that error.
 func TestPutBytes_TransportErrorOmitsPresignedQuery(t *testing.T) {

@@ -1,6 +1,6 @@
 package loader_test
 
-// Coverage for the writer factory that SURVIVED the OGA-930 cut.
+// Coverage for the writer factory that SURVIVED the cut.
 //
 // snapshot_writer_test.go went with the reserved-config transport it tested, and
 // nearly all of it was about an assertion that no longer exists. What remains is the
@@ -125,7 +125,7 @@ func TestWithCommitClient_ProducesAWorkingWriter(t *testing.T) {
 // The artifact header carries NO edge-completeness assertion, and there is no longer
 // any way for a kit to put one there.
 //
-// This is the observable half of the OGA-930 cut: the platform resolves the assertion
+// This is the observable half of the cut: the platform resolves the assertion
 // from its own state keyed on the submitter's verified identity, so a field on the
 // artifact would be a second — unauthenticated — source of the same claim.
 //

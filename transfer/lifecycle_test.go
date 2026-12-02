@@ -7,7 +7,7 @@ import (
 )
 
 // TestVertex_Lifecycle_OmittedWhenEmpty verifies the additive, back-compatible
-// contract (OGA-916): a vertex that does not set Lifecycle marshals WITHOUT the
+// contract: a vertex that does not set Lifecycle marshals WITHOUT the
 // `lifecycle` field, so every existing kit/loader is byte-for-byte unaffected.
 //
 // This is the property that makes the wire opt-in real. If the field were

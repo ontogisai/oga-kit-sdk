@@ -9,7 +9,7 @@ import (
 
 // The strict parser must ACCEPT a connector's edge_completeness block.
 //
-// This is the whole reason the SDK mirrors the field (OGA-930). Parse sets
+// This is the whole reason the SDK mirrors the field. Parse sets
 // KnownFields(true), so before the mirror existed a kit declaring the block the
 // PLATFORM reads would fail its own local validation — the kit author would see a
 // parse error on a manifest that installs fine, which is the worst possible split.

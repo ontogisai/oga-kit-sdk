@@ -10,7 +10,7 @@ import (
 )
 
 // Bootstrap kinds — must match the platform gateway's mint endpoint contract
-// (POST /auth/token/issue). See the OGA-404 design.
+// (POST /auth/token/issue).
 const (
 	// BootstrapKindK8sSA presents a Kubernetes projected ServiceAccount token
 	// (sent in the request body as bootstrap_token).

@@ -6,13 +6,13 @@ import (
 	"strings"
 )
 
-// Declared tool grants (OGA-1121).
+// Declared tool grants.
 //
 // The Platform Gateway lets a kit agent or MCP server sidecar call the platform
 // tools its kit declares, and refuses any other tool:
 //
 //   - an agent: the union of its profile's spec.capabilities[].tools. A name is
-//     a platform tool (kg_*) or one of the kit's own Tier-3 tools;
+//     a platform tool (kg_*) or one of the kit's own tools;
 //   - an MCP server: the union of its tools' composition_reference lists
 //     (mcptools.Tool.Composition). A name is a platform tool.
 //
@@ -36,8 +36,8 @@ const (
 	CompositionToolsField = "spec.tools[].composition_reference"
 )
 
-// platformTools mirrors the names in the platform's toolscope.PlatformTools
-// (oga-platform internal/toolscope/platform_tools.go), which is pinned to the
+// platformTools mirrors the names in the platform's list of platform tools,
+// which is pinned to the
 // tool server's registry. Sorted.
 var platformTools = []string{
 	"kg_aggregate",
@@ -130,7 +130,7 @@ func ValidateCompositionReference(fileName, toolName string, refs []string) erro
 }
 
 // ValidateAgentTools checks an agent profile's capabilities[].tools: every
-// name must be a platform tool or one of kitTools, the names of the Tier-3
+// name must be a platform tool or one of kitTools, the names of the
 // tools the same kit defines.
 func ValidateAgentTools(agentName string, tools, kitTools []string) error {
 	kit := make(map[string]bool, len(kitTools))

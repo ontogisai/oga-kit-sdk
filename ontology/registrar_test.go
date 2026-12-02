@@ -53,7 +53,7 @@ func TestRegistrar_RegisterTypes_StreamsAllEntries(t *testing.T) {
 }
 
 // TestRegistrar_RegisterTypes_StreamsRelationshipTypes verifies RegisterTypes
-// streams relationship (edge) types after the entity types (OGA-659), threading
+// streams relationship (edge) types after the entity types, threading
 // the source/target/cardinality + hybrid fields into the wire records.
 func TestRegistrar_RegisterTypes_StreamsRelationshipTypes(t *testing.T) {
 	t.Parallel()
@@ -159,7 +159,7 @@ func TestRegistrar_PassesPropertiesThrough(t *testing.T) {
 }
 
 // TestRegistrar_ThreadsHybridFields verifies RegisterTypes threads the
-// Materialization + PhysicalType fields (OGA-584) from the ontology-package
+// Materialization + PhysicalType fields from the ontology-package
 // EntityTypeDef mirror into the transfer wire records, and that a physical
 // (default) type emits neither hybrid field.
 func TestRegistrar_ThreadsHybridFields(t *testing.T) {

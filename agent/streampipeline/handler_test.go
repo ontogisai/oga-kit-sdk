@@ -23,7 +23,7 @@ func newTestRuntime(t *testing.T, profile *agent.DomainAgentProfile) *agent.Defa
 	return agent.NewDefaultRuntime(profile, deps)
 }
 
-// TestReactiveStreamPlanner_AlwaysLLM is the OGA-348 regression guard: the
+// TestReactiveStreamPlanner_AlwaysLLM is the regression guard: the
 // reactive streaming path must use LLM-driven planning (like the Knowledge
 // Agent) regardless of whether the profile declares a proactive grounding
 // strategy. Running the grounding strategy on the reactive path replays a
@@ -67,7 +67,7 @@ func TestReactiveStreamPlanner_AlwaysLLM(t *testing.T) {
 			rt := newTestRuntime(t, tt.profile)
 			planner := reactiveStreamPlanner(rt)
 			if _, ok := planner.(*LLMToolPlanner); !ok {
-				t.Fatalf("reactive planner = %T, want *LLMToolPlanner — the grounding strategy must stay advisory hints, not a deterministic planner (OGA-348/OGA-419)", planner)
+				t.Fatalf("reactive planner = %T, want *LLMToolPlanner — the grounding strategy must stay advisory hints, not a deterministic planner", planner)
 			}
 		})
 	}

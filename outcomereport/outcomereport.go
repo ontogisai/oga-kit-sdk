@@ -1,5 +1,5 @@
 // Package outcomereport is the kit-side receiving contract for a platform
-// sync-outcome report (OGA-917).
+// sync-outcome report.
 //
 // # What a report is
 //
@@ -101,7 +101,7 @@ const (
 	// StatusCancelled means an operator cancelled the run.
 	//
 	// Declared from the first release but NOT yet produced by the platform: the
-	// cancellation path needs separate handling (tracked as OGA-939). It is here
+	// cancellation path needs separate handling, not built yet. It is here
 	// so a receiver's parser needs no change when it starts arriving.
 	StatusCancelled Status = "cancelled"
 	// StatusDeferred (egress only) means a run was NOT started for a

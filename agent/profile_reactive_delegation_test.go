@@ -8,7 +8,7 @@ import (
 
 // TestProfile_ReactiveDelegation_Parses verifies the flat SDK profile schema
 // (the shape the sidecar loads from /config/profile.yaml) unmarshals the
-// reactive_delegation block, and that absence is the default opt-out (OGA-419).
+// reactive_delegation block, and that absence is the default opt-out.
 func TestProfile_ReactiveDelegation_Parses(t *testing.T) {
 	t.Parallel()
 

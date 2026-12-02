@@ -1,6 +1,6 @@
 // Package auth gives a kit sidecar its platform workload token.
 //
-// The platform's Sidecar Manager gives each sidecar a bootstrap identity: on
+// The platform gives each sidecar a bootstrap identity: on
 // Kubernetes a projected ServiceAccount token (AGENT_BOOTSTRAP_KIND=k8s_sa,
 // AGENT_SA_TOKEN_PATH), elsewhere a bootstrap secret
 // (AGENT_BOOTSTRAP_KIND=secret, AGENT_BOOTSTRAP_SECRET). A [TokenManager]

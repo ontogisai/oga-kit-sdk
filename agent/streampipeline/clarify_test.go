@@ -158,7 +158,7 @@ func TestPipeline_ProactivePath_NoConfirmInterception(t *testing.T) {
 	}
 }
 
-// Regression (OGA-446 review): a DISAMBIGUATION token whose pending_tool is the
+// Regression: a DISAMBIGUATION token whose pending_tool is the
 // same write tool must NOT authorize the write on the resume turn — only an
 // explicit confirmation does. Otherwise confirm-before-write is bypassed in the
 // common case (the disambiguation pause names the same tool it will write with).

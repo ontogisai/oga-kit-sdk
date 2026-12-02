@@ -42,7 +42,7 @@ type Config struct {
 
 	// NoProgressLimit stops the ReAct loop early when the planner repeats an
 	// identical (tool, args) action or returns K consecutive empty/failed
-	// observations (OGA-419, Property 3). Default 2.
+	// observations. Default 2.
 	NoProgressLimit int
 }
 
@@ -62,7 +62,7 @@ func DefaultConfig() Config {
 // Deps wires platform services into the pipeline. The Gateway is the single
 // access point — all MCP tool calls, LLM completions, and (reactive) agent
 // delegation go through it for uniform PBAC, audit, rate limiting, and tenant
-// attribution (OGA-303). Typed as the PlatformAccess interface (OGA-419) so the
+// attribution. Typed as the PlatformAccess interface so the
 // platform Knowledge Agent can supply an adapter to its own MCP + LLM endpoints
 // instead of the Platform Gateway client.
 type Deps struct {
@@ -80,7 +80,7 @@ type Input struct {
 	Query string
 
 	// PlannerQuery, when non-empty, is the text handed to the StreamPlanner
-	// instead of Query (OGA-398). It carries a PLANNING framing (what evidence
+	// instead of Query. It carries a PLANNING framing (what evidence
 	// does answering this question require?) WITHOUT the assembly-only
 	// constraints that live in Query ("ground ONLY in results", "do not
 	// re-propose") — those instructions, fed to a planner, suppress evidence
@@ -103,13 +103,13 @@ type Input struct {
 	AssemblyPrompt string
 
 	// AssemblyModel optionally selects the model for the terminal assembly call
-	// independently of the per-turn decision model (OGA-420 Gap 1). Empty → the
+	// independently of the per-turn decision model. Empty → the
 	// gateway default route (today's behavior). The decision model is configured
 	// separately via the planner's PlannerConfig.
 	AssemblyModel string
 
 	// AssemblyMaxTokens caps the assembly response. 0 → the pipeline default
-	// (2048), preserving pre-OGA-420 behavior when unset.
+	// (2048), preserving the earlier behavior when unset.
 	AssemblyMaxTokens int
 
 	// AssemblyTemperature overrides the assembly sampling temperature. Nil →
@@ -121,7 +121,7 @@ type Input struct {
 	ToolNames []string
 
 	// InvestigationEntityIDs are the concrete KG entity ids a reactive
-	// investigation should ground on (OGA-378). When non-empty, the handler
+	// investigation should ground on. When non-empty, the handler
 	// selects the deterministic InvestigationGroundingPlanner (seed retrieval
 	// from these ids) instead of the LLMToolPlanner. Empty on plain chat.
 	// These are concrete ids carried on the investigation forward — NOT the
@@ -130,14 +130,14 @@ type Input struct {
 	InvestigationEntityIDs []string
 
 	// Persona is the system prompt + tool palette handed to the planner each
-	// turn (OGA-419). For a domain agent it is built from the profile; for the
+	// turn. For a domain agent it is built from the profile; for the
 	// Knowledge Agent it is built from its planner prompt + kg_* tools. The
 	// Tools slice bounds what the planner may call (the palette guardrail — e.g.
 	// the proactive palette excludes any agent-delegation capability).
 	Persona PlannerPersona
 
 	// GroundingStrategy is the kit-declared grounding strategy surfaced to the
-	// planner as ADVISORY hints (OGA-419). Populated when the agent has a
+	// planner as ADVISORY hints. Populated when the agent has a
 	// profile strategy (domain agents, both proactive and reactive paths);
 	// empty for profile-less platform agents (the Knowledge Agent).
 	GroundingStrategy []agent.GroundingStep
@@ -147,8 +147,8 @@ type Input struct {
 	// context. Empty for plain reactive chat.
 	SeedFacts string
 
-	// Delegations declares agent-delegation capabilities available on this path
-	// (OGA-419 G3). Each entry maps a palette tool name (e.g. "ask_knowledge_agent")
+	// Delegations declares agent-delegation capabilities available on this path.
+	// Each entry maps a palette tool name (e.g. "ask_knowledge_agent")
 	// to a downstream agent the loop invokes via PlatformAccess.InvokeAgentStream
 	// — streaming its events nested under a task/agent_call span — instead of
 	// PlatformAccess.CallTool. Reactive-only: the proactive proposal path leaves
@@ -157,7 +157,7 @@ type Input struct {
 	Delegations []AgentDelegation
 
 	// PendingConfirmation is the pending_action_context re-injected on a reactive
-	// RESUME turn (OGA-446). When set, the user is answering a prior clarify turn;
+	// RESUME turn. When set, the user is answering a prior clarify turn;
 	// it lets confirm-before-write recognise that a matching mutating tool call is
 	// now confirmed. Empty on a fresh turn. Reactive-only (the proactive path
 	// never sets it, and its persona disables clarification entirely).
@@ -165,7 +165,7 @@ type Input struct {
 }
 
 // AgentDelegation maps a planner palette tool name to a downstream agent the
-// pipeline invokes via streaming delegation (OGA-419 G3). The ToolName appears
+// pipeline invokes via streaming delegation. The ToolName appears
 // in the planner's palette; when the planner selects it, the loop emits
 // task/agent_call, streams the sub-agent's events re-parented under that call,
 // emits task/agent_result, and appends the sub-agent's final answer as the
@@ -244,10 +244,10 @@ func (p *Pipeline) runInternal(
 	rootSpan := tracker.RootSpan()
 	emitter := newEmitter(events, uuid.New().String(), input.Actor)
 
-	// ReAct loop (OGA-419): gather evidence one action per turn. Extracted into
+	// ReAct loop: gather evidence one action per turn. Extracted into
 	// reactLoop so the synchronous RunSync path (gatherSync) reuses the exact
 	// same engine, and a schema-validation retry re-assembles WITHOUT re-running
-	// tools (OGA-423 Gap 2A).
+	// tools.
 	g := p.reactLoop(ctx, deps, input, planner, cfg, logger, tracker, rootSpan, emitter, gw)
 	if g.terminal != nil {
 		return g.terminal // reactLoop already emitted the terminal status event
@@ -256,7 +256,7 @@ func (p *Pipeline) runInternal(
 		return p.runPlainAnswer(ctx, gw, input, cfg, tracker, rootSpan, emitter, g.plainReason)
 	}
 	if g.inputRequired != nil {
-		// Reactive clarification (OGA-446): the agent paused to ask the user.
+		// Reactive clarification: the agent paused to ask the user.
 		// Emit the question as an artifact (so every channel renders it as agent
 		// text), the per-request usage aggregate, and a terminal
 		// task/status{input-required} carrying the pending_action_context. No
@@ -295,7 +295,7 @@ func (p *Pipeline) runInternal(
 		emitter.emitCitation(rootSpan, g.citations)
 	}
 
-	// Per-request token-usage aggregate (OGA-420).
+	// Per-request token-usage aggregate.
 	emitter.emitUsage(tracker.ChildSpan(rootSpan), rootSpan, agent.UsageRoleAggregate, -1, input.AssemblyModel, aggUsage, aggUsageAvail)
 
 	// Final status.
@@ -319,7 +319,7 @@ type gatherResult struct {
 	plainReason   string
 	terminal      error
 	// inputRequired is set when the reactive planner chose to pause and ask the
-	// user (OGA-446). The caller emits the question + a terminal
+	// user. The caller emits the question + a terminal
 	// task/status{input-required} and returns without assembling. nil on every
 	// other path (always nil on the proactive path — Property 1).
 	inputRequired *agent.ClarificationPayload
@@ -327,11 +327,11 @@ type gatherResult struct {
 
 // reactLoop runs the ReAct evidence loop: decide ONE action per turn against the
 // full observation transcript, execute it, observe, repeat — until the planner
-// finalizes or the step budget / no-progress guard stops it (OGA-419). It emits
+// finalizes or the step budget / no-progress guard stops it. It emits
 // every per-turn event (reasoning, plan, tool_call, tool_result, citation,
 // usage) to the supplied emitter and returns the gathered transcript. It does
 // NOT perform the final assembly — the caller owns that, which lets RunSync
-// re-assemble on a schema-validation failure without re-running tools (OGA-423).
+// re-assemble on a schema-validation failure without re-running tools.
 func (p *Pipeline) reactLoop(
 	ctx context.Context,
 	deps Deps,
@@ -353,13 +353,13 @@ func (p *Pipeline) reactLoop(
 	allCitations := make([]agent.CitationSource, 0)
 	decided := make([]ToolPlanStep, 0, cfg.MaxSteps) // for the evolving task/plan
 
-	// Per-request decision token-usage aggregate (OGA-420): summed across every
+	// Per-request decision token-usage aggregate: summed across every
 	// per-turn decision call. The caller folds in the assembly usage.
 	var aggUsage agent.TokenUsage
 	var aggUsageAvail bool
 
 	// Delegation palette: palette tool names that trigger streaming agent
-	// delegation instead of a tool call (OGA-419 G3). Empty on the proactive
+	// delegation instead of a tool call. Empty on the proactive
 	// path (Property 5).
 	delegations := make(map[string]AgentDelegation, len(input.Delegations))
 	for _, d := range input.Delegations {
@@ -369,7 +369,7 @@ func (p *Pipeline) reactLoop(
 	}
 
 	// Discovered tool schemas, indexed by name, for the pre-dispatch
-	// required/enum check in executeStep (OGA-438).
+	// required/enum check in executeStep.
 	toolSchemas := make(map[string]agent.ToolSchema, len(input.Persona.ToolSchemas))
 	for _, s := range input.Persona.ToolSchemas {
 		if s.Name != "" {
@@ -389,7 +389,7 @@ func (p *Pipeline) reactLoop(
 
 		decision, err := planner.Next(ctx, st)
 		if err != nil {
-			// Context cancellation during planning is terminal (OGA-368): no
+			// Context cancellation during planning is terminal: no
 			// fallback against a dead context.
 			if ctx.Err() != nil {
 				emitter.emitStatus(rootSpan, agent.TaskStateFailed, &agent.StatusError{
@@ -399,7 +399,7 @@ func (p *Pipeline) reactLoop(
 				return gatherResult{terminal: fmt.Errorf("planner.Next: %w", err)}
 			}
 			// No observations yet → degrade to a plain LLM answer (mirrors the
-			// pre-OGA-419 fallback). The caller answers directly from the model;
+			// earlier fallback). The caller answers directly from the model;
 			// if the gateway is genuinely down its assembly call fails and
 			// surfaces task/status{failed}, so a real transport failure is never
 			// masked.
@@ -424,7 +424,7 @@ func (p *Pipeline) reactLoop(
 			emitter.emitReasoning(tracker.ChildSpan(rootSpan), rootSpan, 1, decision.Narrative, false)
 		}
 
-		// Per-turn decision token usage (OGA-420), folded into the per-request
+		// Per-turn decision token usage, folded into the per-request
 		// aggregate. Emitted as its own event only when the proxy reported usage.
 		if decision.UsageAvailable {
 			aggUsage = aggUsage.Add(decision.Usage)
@@ -432,7 +432,7 @@ func (p *Pipeline) reactLoop(
 			emitter.emitUsage(tracker.ChildSpan(rootSpan), rootSpan, agent.UsageRoleDecision, turn, "", decision.Usage, true)
 		}
 
-		// Reactive clarification (OGA-446): the planner chose to pause and ask the
+		// Reactive clarification: the planner chose to pause and ask the
 		// user. End the loop with an input-required terminal — no tool executed
 		// (Property 2). Never set on the proactive path (persona disables it →
 		// Property 1).
@@ -480,7 +480,7 @@ func (p *Pipeline) reactLoop(
 
 		// Delegation: the planner selected an agent-delegation capability. Stream
 		// the sub-agent under this turn (re-parented) instead of calling an MCP
-		// tool (OGA-419 G3). The sub-agent's final answer becomes this turn's
+		// tool. The sub-agent's final answer becomes this turn's
 		// observation so the loop reasons over it next turn.
 		if d, ok := delegations[step.ToolName]; ok {
 			result, cites := p.runDelegation(ctx, gw, d, step, idx, input, emitter, toolSpan, rootSpan, cfg)
@@ -489,7 +489,7 @@ func (p *Pipeline) reactLoop(
 			continue
 		}
 
-		// Confirm-before-write (OGA-446, Property 3): on the reactive path, a
+		// Confirm-before-write: on the reactive path, a
 		// mutating tool may execute ONLY on a turn whose injected
 		// PendingConfirmation matches it — i.e. the turn AFTER a confirmation
 		// question was answered. A first attempt to call a mutating tool is
@@ -554,7 +554,7 @@ func (p *Pipeline) reactLoop(
 
 // runPlainAnswer is invoked when the planner returns 0 steps (e.g., trivial
 // greeting, or LLM judges no tools needed) or when planning failed and the
-// pipeline degrades to an ungrounded answer (per OGA-368). Streams a single
+// pipeline degrades to an ungrounded answer. Streams a single
 // LLM response as task/artifact, no plan / tool / citation events. The
 // reasoningText is emitted as the leading task/reasoning event so the operator
 // sees why no tools were used.
@@ -578,7 +578,7 @@ func (p *Pipeline) runPlainAnswer(
 		})
 		return err
 	}
-	// Per-request aggregate (OGA-420): plain-answer has no decision turns, so the
+	// Per-request aggregate: plain-answer has no decision turns, so the
 	// aggregate is just the assembly usage.
 	emitter.emitUsage(tracker.ChildSpan(rootSpan), rootSpan, agent.UsageRoleAggregate, -1, input.AssemblyModel, asmUsage, asmAvail)
 	emitter.emitStatus(rootSpan, agent.TaskStateCompleted, nil)
@@ -588,8 +588,8 @@ func (p *Pipeline) runPlainAnswer(
 // streamAssembly builds the assembly prompt from prior tool results and
 // streams the LLM response as task/artifact events. Falls back to a single
 // chat completion when streaming is unavailable. It applies the per-request
-// assembly model selection (OGA-420 Gap 1) and captures the call's token usage
-// (OGA-420 Gap 2): on the streaming path via stream_options.include_usage (a
+// assembly model selection and captures the call's token usage
+// on the streaming path via stream_options.include_usage (a
 // final usage-bearing chunk), on the sync fallback via the response Usage. It
 // emits a task/usage{assembly} event and returns the usage so the caller folds
 // it into the per-request aggregate. The bool is false when the proxy reported
@@ -626,7 +626,7 @@ func (p *Pipeline) streamAssembly(
 		userPrompt = "Original user question: " + input.Query + "\n\nTool results:\n" + resultCtx.String()
 	}
 
-	// Assembly model selection (OGA-420 Gap 1). Empty Model / zero MaxTokens
+	// Assembly model selection. Empty Model / zero MaxTokens
 	// collapse to the prior behavior (gateway default route, 2048 tokens).
 	maxTokens := input.AssemblyMaxTokens
 	if maxTokens <= 0 {
@@ -648,7 +648,7 @@ func (p *Pipeline) streamAssembly(
 	// (the query plus the gathered tool-result context). Gated by OGA_AGENT_TRACE.
 	if traceEnabled() {
 		const promptCap = 8192
-		// log-data:approved Philip 2026-10-20 OGA-1134: the composed prompt is what OGA_AGENT_TRACE shows; the flag is off in every committed config and turning it on is a time-boxed approval
+		// log-data:approved Philip 2026-10-20: the composed prompt is what OGA_AGENT_TRACE shows; the flag is off in every committed config and turning it on is a time-boxed approval
 		slog.InfoContext(ctx, "trace: effective reasoning prompt",
 			"actor", input.Actor.ID,
 			"tool_results", len(results),
@@ -679,7 +679,7 @@ func (p *Pipeline) streamAssembly(
 				if asmCtx.Err() != nil {
 					break
 				}
-				// Capture usage from the final usage-bearing chunk (OGA-420).
+				// Capture usage from the final usage-bearing chunk.
 				if tu, ok := agent.UsageFromGateway(chunk.Usage); ok {
 					usage, usageAvail = tu, true
 				}
@@ -743,11 +743,11 @@ func (p *Pipeline) streamAssembly(
 
 // runArtifact drives the pipeline but drains all events to a buffer and
 // returns the assembled artifact text + consolidated citations + the
-// per-request token-usage aggregate (OGA-420). It backs the typed RunSync[T]
+// per-request token-usage aggregate. It backs the typed RunSync[T]
 // (see runsync.go) and any non-streaming message/send path.
 //
 // While draining it emits structured per-event logs for the proactive /
-// stream→collect ReAct loop (OGA-420 Gap 3) when proactiveReActLogEnabled() is
+// stream→collect ReAct loop when proactiveReActLogEnabled() is
 // set — the actual drained events (Thought, plan, tool_call, tool_result,
 // usage, terminal status), never a synthesized trace — so a proactive proposal
 // that is wrong, thin, or never fires can be reconstructed from logs. Off by
@@ -780,7 +780,7 @@ func (p *Pipeline) runArtifact(
 		logger = kitlog.Default()
 	}
 	// Per-turn ReAct logging fires under either the dedicated proactive flag or
-	// the general agent-trace flag (OGA-423 Gap 1) — so OGA_AGENT_TRACE alone
+	// the general agent-trace flag — so OGA_AGENT_TRACE alone
 	// surfaces the turn-by-turn reasoning + decisions, not just the assembly
 	// prompt.
 	reactLog := proactiveReActLogEnabled() || traceEnabled()
@@ -823,7 +823,7 @@ func (p *Pipeline) runArtifact(
 // the event stream for optional per-turn react logging, and returns the gathered
 // transcript + consolidated citations + per-turn decision usage. It backs
 // RunSync's gather-once / assemble-twice contract so a schema-validation retry
-// re-assembles WITHOUT re-running tools (OGA-423 Gap 2A).
+// re-assembles WITHOUT re-running tools.
 func (p *Pipeline) gatherSync(
 	ctx context.Context,
 	deps Deps,
@@ -875,7 +875,7 @@ func (p *Pipeline) gatherSync(
 // assembleSync runs ONLY the final assembly LLM call against a PRE-GATHERED
 // transcript and returns the assembled artifact text + its token usage. It does
 // NOT run the ReAct loop or execute any tool — RunSync uses it to retry a failed
-// schema validation without re-executing tools (OGA-423 Gap 2A).
+// schema validation without re-executing tools.
 func (p *Pipeline) assembleSync(
 	ctx context.Context,
 	deps Deps,
@@ -928,7 +928,7 @@ func (p *Pipeline) assembleSync(
 }
 
 // logDrainedEvent emits one structured log line for a drained StreamEvent on
-// the proactive / stream→collect path (OGA-420 Gap 3). It logs the ACTUAL event
+// the proactive / stream→collect path. It logs the ACTUAL event
 // — never a synthesized trace — bounding large tool-result previews so a verbose
 // observation can't flood the log. Common fields (turn/span) make the loop
 // reconstructable from logs.
@@ -951,12 +951,12 @@ func logDrainedEvent(ctx context.Context, logger *slog.Logger, input Input, evt 
 	// Every line below runs only under OGA_AGENT_TRACE or OGA_PROACTIVE_REACT_LOG
 	// (the callers check reactLog). Both are off in every committed config, and
 	// turning one on in a customer environment is itself an approval with a
-	// time box (tenant-data-privacy §2, OGA-1036). The approvals below cover
+	// time box. The approvals below cover
 	// logging under the flags only.
 	switch evt.Type {
 	case agent.EventTypeReasoning:
 		if p, ok := evt.Payload.(*agent.ReasoningPayload); ok {
-			// log-data:approved Philip 2026-10-20 OGA-1134: the model's reasoning is what the ReAct log shows, under the trace flags only
+			// log-data:approved Philip 2026-10-20: the model's reasoning is what the ReAct log shows, under the trace flags only
 			logger.InfoContext(ctx, "react: thought", append(base, "text", truncateForTrace(p.Text, previewCap))...)
 		}
 	case agent.EventTypePlan:
@@ -973,7 +973,7 @@ func logDrainedEvent(ctx context.Context, logger *slog.Logger, input Input, evt 
 			if b, err := json.Marshal(p.Arguments); err == nil {
 				args = truncateForTrace(string(b), previewCap)
 			}
-			// log-data:approved Philip 2026-10-20 OGA-1134: the tool arguments the model chose are what the ReAct log shows, under the trace flags only
+			// log-data:approved Philip 2026-10-20: the tool arguments the model chose are what the ReAct log shows, under the trace flags only
 			logger.InfoContext(ctx, "react: action", append(base,
 				"tool", p.ToolName, "step_index", p.StepIndex, "skipped", p.Skipped, "args", args)...)
 		}
@@ -986,7 +986,7 @@ func logDrainedEvent(ctx context.Context, logger *slog.Logger, input Input, evt 
 			case p.ResultSizeBytes == 0:
 				outcome = "empty"
 			}
-			// log-data:approved Philip 2026-10-20 OGA-1134: the tool-result preview is what the ReAct log shows, under the trace flags only
+			// log-data:approved Philip 2026-10-20: the tool-result preview is what the ReAct log shows, under the trace flags only
 			logger.InfoContext(ctx, "react: observation", append(base,
 				"tool", p.ToolName, "step_index", p.StepIndex, "outcome", outcome,
 				"result_bytes", p.ResultSizeBytes, "latency_ms", p.LatencyMs,
@@ -1004,7 +1004,7 @@ func logDrainedEvent(ctx context.Context, logger *slog.Logger, input Input, evt 
 			if p.Error != nil {
 				// Capped, not approved: what fills the message is not checked
 				// (an upstream error can quote a body), so it is bounded like
-				// any quoted body (OGA-1134).
+				// any quoted body.
 				logger.InfoContext(ctx, "react: status", append(base,
 					"state", p.State, "error", redact.Truncate(p.Error.Message, redact.MaxQuotedBody))...)
 			} else {
@@ -1016,7 +1016,7 @@ func logDrainedEvent(ctx context.Context, logger *slog.Logger, input Input, evt 
 	}
 }
 
-// runDelegation streams a sub-agent under the current turn (OGA-419 G3). It
+// runDelegation streams a sub-agent under the current turn. It
 // emits task/agent_call, invokes the sub-agent via PlatformAccess.InvokeAgentStream,
 // re-parents and forwards the sub-agent's events nested under the call span,
 // accumulates the sub-agent's final artifact text + citations, emits
@@ -1377,8 +1377,8 @@ func (e *eventEmitter) emitCitation(spanID string, sources []agent.CitationSourc
 }
 
 // emitUsage emits a task/usage event carrying token usage for one ReAct
-// decision turn, the terminal assembly call, or the per-request aggregate
-// (OGA-420). available=false labels the counts as not reported by the proxy.
+// decision turn, the terminal assembly call, or the per-request aggregate.
+// available=false labels the counts as not reported by the proxy.
 func (e *eventEmitter) emitUsage(spanID, parentSpan, role string, turnIndex int, model string, usage agent.TokenUsage, available bool) {
 	e.emit(&agent.StreamEvent{
 		SpanID:       spanID,

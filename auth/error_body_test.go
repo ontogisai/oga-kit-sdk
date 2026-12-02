@@ -20,7 +20,7 @@ func bigErrorServer(t *testing.T, status int) *httptest.Server {
 }
 
 // assertQuoteCapped fails unless err quotes at most 512 bytes of the body and
-// says it truncated it (OGA-1036).
+// says it truncated it.
 func assertQuoteCapped(t *testing.T, err error) {
 	t.Helper()
 	if err == nil {

@@ -177,7 +177,7 @@ func TestWriter_RejectsMissingRequiredFields(t *testing.T) {
 // TestWriter_RelationshipTypeEmitsEnvelope verifies WriteRelationshipType
 // streams a relationship_type envelope carrying the edge-type contract fields
 // (name, source/target, cardinality, hybrid materialization) — the streaming
-// loader edge path (OGA-659).
+// loader edge path.
 func TestWriter_RelationshipTypeEmitsEnvelope(t *testing.T) {
 	t.Parallel()
 	fc := &transfer.FakeCommitClient{}
@@ -326,7 +326,7 @@ func TestWriter_CompleteFailureSurfaces(t *testing.T) {
 func TestWriter_CompleteRequestCarriesKindAndKitID(t *testing.T) {
 	t.Parallel()
 	fc := &transfer.FakeCommitClient{}
-	w := transfer.NewOntologyWriter(fc, "built-environment")
+	w := transfer.NewOntologyWriter(fc, "example-kit")
 	ctx := context.Background()
 
 	_ = w.WriteEntityType(ctx, transfer.EntityTypeDef{Name: "alpha"})

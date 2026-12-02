@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// Tool composition (OGA-1121).
+// Tool composition.
 //
 // A kit MCP server tool declares, in its Composition (manifest
 // composition_reference), the platform tools its handler calls. The Platform

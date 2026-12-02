@@ -32,7 +32,7 @@ func loadAgainst(t *testing.T, status int, body string) *loader.HTTPError {
 	return herr
 }
 
-// The error text quotes at most 512 bytes of the loader's answer (OGA-1036):
+// The error text quotes at most 512 bytes of the loader's answer:
 // the platform wraps it into its own errors and workflow results.
 func TestHTTPError_NonJSONBodyIsCapped(t *testing.T) {
 	t.Parallel()

@@ -19,7 +19,7 @@ import (
 // error-reporting paths.
 var errHandlerBoom = errors.New("handler boom")
 
-// Async webhook mode (OGA-892 / OGA-891 spec R4).
+// Async webhook mode.
 //
 // The default (sync) path is covered by server_test.go and must stay unchanged —
 // TestWebhookMode_SyncIsDefault below pins that. These tests cover the async

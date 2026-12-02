@@ -12,8 +12,6 @@ import "time"
 // The SDK uses domain-agnostic terminology (TargetUserID / TargetUsers, not
 // OperatorID) so any vertical kit can consume the contract without mental
 // translation.
-//
-// Spec: .kiro/specs/proactive-action-handling/design.md — "SDK-canonical types".
 
 // HumanActionMode is the static governance property declared per action by the
 // kit author. It decides whether an action executes after approval or is purely
@@ -55,7 +53,7 @@ func (r RiskLevel) IsValid() bool {
 }
 
 // ApprovalAction represents the operator's decision on a proposed action.
-// The "modified" action was dropped per design principle 7 — operators who
+// The "modified" action was dropped by design — operators who
 // want changes Investigate, discuss with Frontier, and Frontier submits a new
 // proposal that supersedes the original.
 type ApprovalAction string
@@ -84,13 +82,13 @@ const (
 	ApprovalStatusFailed       ApprovalStatus = "failed"
 )
 
-// EventType identifies a canonical NATS event payload.
+// EventType identifies a canonical platform event payload.
 type EventType string
 
 const (
-	// EventTypeActionProposed is carried on agent.{tenant}.approval.required.
+	// EventTypeActionProposed is carried on the approval-required event.
 	EventTypeActionProposed EventType = "agent.action.proposed"
-	// EventTypeActionResolved is carried on agent.{tenant}.approval.resolved.
+	// EventTypeActionResolved is carried on the approval-resolved event.
 	EventTypeActionResolved EventType = "agent.action.resolved"
 )
 
@@ -102,8 +100,7 @@ const (
 // be populated. The platform resolves every target form to a set of Tenant
 // Users at delivery time, so a single proposal may fan out to multiple
 // recipients. The recipient precedence is TargetUserID > TargetUsers >
-// TargetRoles > TargetGroups (notification-contact-resolution design,
-// OGA-356 addendum).
+// TargetRoles > TargetGroups.
 type ActionRouting struct {
 	// TargetUserID addresses a single specific user by id (a TenantUser.id).
 	// It is runtime/programmatic ONLY — escalation to a named supervisor,
@@ -165,28 +162,28 @@ type ActionProposal struct {
 	Routing         ActionRouting  `json:"routing"` // primary delivery intent
 
 	// TargetEntityID is the single entity the proposed action acts ON (the
-	// execution edge target). The execution path (OGA-321) creates an AFFECTS
+	// execution edge target). The execution path creates an AFFECTS
 	// edge from the ActionResolution vertex to this entity on approval.
 	//   Simple proactive (single-equipment anomaly): the equipment entity
 	//     (typically == TriggerEntityIDs[0]).
 	//   Convergence (cross-equipment correlation): the system-level entity the
 	//     coordinated response targets (zone / plant room / building) — NOT one
 	//     of the individual correlated equipment pieces (those are TriggerEntityIDs).
-	// Renamed from the former TriggerEntityID (OGA-381 clean-cut).
+	// Renamed from the former TriggerEntityID.
 	TargetEntityID string `json:"target_entity_id,omitempty"`
 
 	// TargetEventID is the single EntityAnomalyEvent detected ON the target —
-	// the indexed trigger-cleared lookup key (OGA-326 FindPendingByTargetEventID).
+	// the indexed trigger-cleared lookup key.
 	//   Simple proactive: the one anomaly event (== TriggerEventIDs[0]).
 	//   Convergence: a NEW convergence-level EntityAnomalyEvent the convergence
 	//     agent materializes on TargetEntityID. The N correlated individual
 	//     events live in TriggerEventIDs.
-	// Renamed from the former singular TriggerEventID (OGA-381 clean-cut).
+	// Renamed from the former singular TriggerEventID.
 	TargetEventID string `json:"target_event_id,omitempty"`
 
 	// TriggerEventIDs are the N anomaly events that led to this proposal — one
 	// for simple proactive, N correlated events for convergence. The reactive
-	// investigation grounding planner (OGA-378) seeds from these.
+	// investigation grounding planner seeds from these.
 	TriggerEventIDs []string `json:"trigger_event_ids,omitempty"`
 
 	// TriggerEntityIDs are the N equipment entities whose anomalies triggered
@@ -211,8 +208,8 @@ type ActionProposal struct {
 	EscalationRouting ActionRouting `json:"escalation_routing,omitempty"`
 }
 
-// ActionProposedEvent is the canonical NATS event payload published on
-// agent.{tenant}.approval.required. It composes ActionProposal (Go embedding —
+// ActionProposedEvent is the canonical event payload the platform publishes
+// when an action needs approval. It composes ActionProposal (Go embedding —
 // the JSON serializes flat) plus platform-derived fields. Kit authors subscribe
 // to it; they never construct it.
 type ActionProposedEvent struct {
@@ -241,19 +238,19 @@ type ActionProposedEvent struct {
 }
 
 // InvestigationContextPayload is the thin "investigable handle" included in
-// notification payloads (NATS approval.required + channel notifications).
+// notification payloads (the approval-required event + channel notifications).
 // Channels render an [Investigate] button only when this is populated; its
-// fields identify the proposal so Frontier's investigation Enricher can resolve
+// fields identify the proposal so Frontier can resolve
 // the full context from the durable ActionProposal record at investigation time.
 //
 // It carries NO heavy fields (no reasoning_facts, no trigger/target ids). Those
-// are resolved server-side by Frontier (OGA-381 §6.2) and never travel on the
+// are resolved server-side by Frontier and never travel on the
 // wire — eliminating wire-snapshot staleness and per-channel field drift. The
-// pre-OGA-381 ReasoningFacts and OGA-378 TriggerEntityIDs fields are removed
-// here (clean-cut, pre-MVP).
+// earlier ReasoningFacts and TriggerEntityIDs fields are removed
+// here.
 type InvestigationContextPayload struct {
 	ProposalID string `json:"proposal_id"`
-	WorkflowID string `json:"workflow_id"` // == actionID; the Enricher resolves by it
+	WorkflowID string `json:"workflow_id"` // == actionID; the platform resolves the proposal by it
 	AgentID    string `json:"agent_id"`    // proposing agent — channel display + force-route
 	AgentType  string `json:"agent_type"`
 	TenantID   string `json:"tenant_id"`
@@ -278,8 +275,8 @@ type ApprovalDecision struct {
 	DecidedAt time.Time `json:"decided_at"`
 }
 
-// ApprovalResolvedEvent is the canonical NATS event payload published on
-// agent.{tenant}.approval.resolved when a workflow reaches a terminal state.
+// ApprovalResolvedEvent is the canonical event payload the platform publishes
+// when a workflow reaches a terminal state.
 type ApprovalResolvedEvent struct {
 	EventType  EventType      `json:"event_type"` // EventTypeActionResolved
 	TenantID   string         `json:"tenant_id"`
@@ -326,7 +323,7 @@ type ApprovalResolvedEvent struct {
 	// read of the created entity, and rendered identically across every channel
 	// (web Actions Inbox, Telegram, future channels). Optional + backward-
 	// compatible: older consumers ignore it; channels that render it never
-	// rebuild it (single build site — OGA-382).
+	// rebuild it (single build site).
 	ResolutionSummary *ResolutionSummary `json:"resolution_summary,omitempty"`
 
 	CompletedAt time.Time `json:"completed_at"`
@@ -337,7 +334,7 @@ type ApprovalResolvedEvent struct {
 // from the REAL ActionExecutionResult + a read of the created entity; persisted
 // on the ActionResolution vertex (resolution_summary_json) and carried inline
 // on ApprovalResolvedEvent. Channels render it natively in the recipient's
-// locale — they never rebuild it (OGA-382).
+// locale — they never rebuild it.
 //
 // Real-data-only: every field derives from the actual execution result and the
 // persisted entity / external records. A failed execution yields
@@ -426,7 +423,7 @@ type LevelDecision struct {
 
 	// Modifications carries operator-supplied modifications. Reserved for the
 	// multi-level roadmap; single-level resolutions leave it nil (the Modify
-	// action was dropped per design principle 7).
+	// action was dropped by design).
 	Modifications map[string]any `json:"modifications,omitempty"`
 }
 

@@ -8,7 +8,7 @@ import (
 
 func TestInit_InstallsIdentityDefault(t *testing.T) {
 	t.Setenv(EnvTenantID, "tnt1")
-	t.Setenv(EnvKitID, "built-environment")
+	t.Setenv(EnvKitID, "example-kit")
 	t.Setenv(EnvRegistrationID, "tnt1.fm-operations-agent")
 	t.Setenv(EnvComponent, "")
 

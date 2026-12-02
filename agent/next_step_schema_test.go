@@ -24,7 +24,7 @@ func TestSummarizeSchema(t *testing.T) {
 	got := summarizeSchema(schema)
 
 	// Required fields are marked with *. An enum field renders its allowed
-	// values so the model picks a valid one (OGA-431).
+	// values so the model picks a valid one.
 	if !strings.Contains(got, "mode(string=anomaly|threshold|forecast)*") {
 		t.Errorf("expected required mode with enum values marked, got %q", got)
 	}
@@ -52,7 +52,7 @@ func TestSummarizeSchema_Empty(t *testing.T) {
 
 // TestSummarizeSchema_EnumValuesRendered verifies a constrained field surfaces
 // its allowed values, so the planner picks a valid one instead of inventing a
-// plausible value (e.g. mode "single" for an enum of range|multi) — OGA-431.
+// plausible value (e.g. mode "single" for an enum of range|multi).
 func TestSummarizeSchema_EnumValuesRendered(t *testing.T) {
 	schema := json.RawMessage(`{
 		"type": "object",
@@ -177,7 +177,7 @@ func TestRequestNextStep_RendersSchemasInPrompt(t *testing.T) {
 // TestSummarizeSchema_RendersDescription verifies a property's description is
 // rendered after its type/enum, so the tool author's per-field guidance (e.g.
 // the per-mode required-field matrix on a `mode` field) reaches the planner
-// rather than just the bare type (OGA-470).
+// rather than just the bare type.
 func TestSummarizeSchema_RendersDescription(t *testing.T) {
 	schema := json.RawMessage(`{
 		"type": "object",
@@ -197,7 +197,7 @@ func TestSummarizeSchema_RendersDescription(t *testing.T) {
 
 // TestSummarizeSchema_DescriptionTruncatedRuneSafe verifies a long description
 // is capped at maxPropDescLen runes with a trailing ellipsis, and that
-// truncation never splits a multibyte rune into invalid UTF-8 (OGA-470).
+// truncation never splits a multibyte rune into invalid UTF-8.
 func TestSummarizeSchema_DescriptionTruncatedRuneSafe(t *testing.T) {
 	longDesc := strings.Repeat("→", 400) // 400 multibyte runes, well over the cap
 	schema := json.RawMessage(`{
@@ -246,7 +246,7 @@ func TestTruncateRunes(t *testing.T) {
 }
 
 // TestNextStepContract_ToolSelection verifies the ReAct decision contract now
-// carries the tool-selection routing guidance (OGA-470 Change B).
+// carries the tool-selection routing guidance.
 func TestNextStepContract_ToolSelection(t *testing.T) {
 	for _, want := range []string{
 		"Tool selection",

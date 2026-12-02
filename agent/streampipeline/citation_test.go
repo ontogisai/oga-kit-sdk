@@ -165,7 +165,7 @@ func TestExtractCitations_NotSuccessfulOrEmpty(t *testing.T) {
 	}
 }
 
-// --- ExtractDocumentCitations (OGA-316) ---
+// --- ExtractDocumentCitations ---
 
 func TestExtractDocumentCitations_Passages(t *testing.T) {
 	content := `{"passages":[
@@ -279,7 +279,7 @@ func TestExtractDocumentCitations_CapsAtMaxCitationsPerStep(t *testing.T) {
 	}
 }
 
-// --- ExtractCitations integration with document path (OGA-316) ---
+// --- ExtractCitations integration with document path ---
 
 func TestExtractCitations_DocumentTool_EmitsDocumentCitations(t *testing.T) {
 	result := &ToolStepResult{

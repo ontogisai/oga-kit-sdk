@@ -82,12 +82,12 @@ func ResolveDependentArgsForTool(args map[string]any, priorContent, producingToo
 //     entity_id / start_entity_id / source_id; document → document_id). For a
 //     platform tool (a kg_ name) it adds a missing field only when the tool's
 //     input schema declares it, and none when the schema is unknown: the
-//     platform refuses an argument a tool does not declare (OGA-1189). For a
+//     platform refuses an argument a tool does not declare. For a
 //     kit tool it fills as before.
 //  3. Never overwrites a concrete (non-placeholder) value.
 //
 // It adds nothing else. Before v1.1.0 it also injected the raw prior content
-// under "_prior_result", which no handler has read since OGA-331.
+// under "_prior_result", which no handler reads.
 func ResolveDependentArgsForTarget(args map[string]any, priorContent, producingTool string, target ToolSchema) map[string]any {
 	if args == nil {
 		args = make(map[string]any)

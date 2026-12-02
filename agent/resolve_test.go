@@ -268,7 +268,7 @@ func TestHeuristic_Determinism(t *testing.T) {
 	}
 }
 
-// --- OGA-1189: the resolver adds nothing but resolved and filled ID fields ---
+// --- The resolver adds nothing but resolved and filled ID fields ---
 
 func TestResolve_AddsNoPriorResult(t *testing.T) {
 	t.Parallel()
@@ -383,7 +383,7 @@ func FuzzResolveDependentArgsForTool(f *testing.F) {
 		}
 		resolved := ResolveDependentArgsForTool(args, content, tool)
 
-		// Never adds _prior_result (OGA-1189).
+		// Never adds _prior_result.
 		if _, has := resolved["_prior_result"]; has {
 			t.Fatalf("_prior_result added for content %q", content)
 		}

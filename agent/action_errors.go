@@ -6,8 +6,7 @@ import "fmt"
 // docs/error-catalog.yaml DKIT-VAL range so a kit author who validates locally
 // with LoadDomainAgentProfile gets the same code they would hit at install
 // time under the platform's OGA-DKIT-VAL-1022 umbrella.
-//
-// Spec: .kiro/specs/proactive-action-handling/design.md — "Profile loader validation".
+
 const (
 	ErrCodeActionHumanMode        = "OGA-DKIT-VAL-1030" // human_action_mode invalid
 	ErrCodeActionRiskLevel        = "OGA-DKIT-VAL-1031" // risk_level invalid

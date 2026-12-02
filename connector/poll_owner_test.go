@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// The platform-owned poll schedule (OGA-1372): with OGA_CONNECTOR_POLL_OWNER=platform
+// The platform-owned poll schedule: with OGA_CONNECTOR_POLL_OWNER=platform
 // the connector runs no poll loop, and a drain the schedule starts reports itself as
 // one, which is how the platform tells a connector that honours its schedule from an
 // older one.

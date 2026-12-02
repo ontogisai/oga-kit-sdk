@@ -1,5 +1,5 @@
-// Package streampipeline — reactive clarification / confirm-before-write helpers
-// (OGA-446). These support the input-required turn: deciding whether a tool
+// Package streampipeline — reactive clarification / confirm-before-write helpers.
+// These support the input-required turn: deciding whether a tool
 // mutates state, whether a pending confirmation authorises a mutating call, and
 // synthesising the confirmation question the pipeline forces before any write.
 package streampipeline
@@ -80,7 +80,7 @@ func summarizeArgs(args map[string]any) string {
 }
 
 // resumeSeedFacts renders the pending_action_context into a planner seed block
-// (OGA-446) so the resuming turn reasons over the paused question + the
+// so the resuming turn reasons over the paused question + the
 // arguments gathered so far structurally — not only via injected chat history.
 // Returns "" when there is no pending action (a fresh turn).
 func resumeSeedFacts(pac *agent.ClarificationPayload) string {

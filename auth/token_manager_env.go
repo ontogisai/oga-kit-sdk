@@ -25,7 +25,7 @@ type EnvTokenManagerConfig struct {
 }
 
 // NewTokenManagerFromEnv builds a TokenManager from the environment the
-// platform's Sidecar Manager injects into every kit sidecar. It is the single
+// platform sets on every kit sidecar. It is the single
 // source of truth for how a sidecar acquires and renews its gateway workload
 // token, shared by the agent runtime (agent.ConnectRuntimeDeps), the gateway
 // env client (gateway.NewClientFromEnv) and the MCP tools runtime

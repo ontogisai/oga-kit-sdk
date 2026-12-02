@@ -1,4 +1,4 @@
-// Package agent — single-step ReAct decision call (OGA-419).
+// Package agent — single-step ReAct decision call.
 //
 // RequestNextStep asks the LLM for ONE next action given the full observation
 // transcript, replacing the plan-once RequestPlan on the interleaved path. The
@@ -45,7 +45,7 @@ type GroundingHint struct {
 // ToolSchema is a richer descriptor for a palette tool: its name, a short
 // description, and (optionally) its JSON-Schema input contract. When supplied
 // in a NextStepRequest, the decision prompt renders the tool's argument names +
-// types so the model emits correct arguments instead of guessing (OGA-419 G1).
+// types so the model emits correct arguments instead of guessing.
 // The platform Knowledge Agent populates these from discovered MCP tools; a
 // delegation capability (ask_knowledge_agent) supplies Name + Description with
 // no InputSchema.
@@ -54,7 +54,7 @@ type ToolSchema struct {
 	Description string          `json:"description,omitempty"`
 	InputSchema json.RawMessage `json:"input_schema,omitempty"`
 	// Mutates marks whether the tool changes state (writes). When set, the
-	// reactive pipeline enforces confirm-before-write for it (OGA-446). nil =
+	// reactive pipeline enforces confirm-before-write for it. nil =
 	// unknown; callers fall back to a name heuristic (see streampipeline).
 	Mutates *bool `json:"mutates,omitempty"`
 }
@@ -78,10 +78,10 @@ type NextStepRequest struct {
 	Hints []GroundingHint
 	// History is the observation transcript so far, in order.
 	History []NextStepObservation
-	// AllowClarification gates the reactive-only `clarify` outcome (OGA-446).
+	// AllowClarification gates the reactive-only `clarify` outcome.
 	// When true, the clarify contract is appended to the decision prompt so the
 	// model may pause to ask the user. The proactive path leaves it false, so its
-	// decision contract is byte-identical to pre-OGA-446 (Property 1).
+	// decision contract is byte-identical to the one without clarification.
 	AllowClarification bool
 }
 
@@ -97,14 +97,14 @@ type NextStepDecision struct {
 	// Arguments is the parameter map for the chosen tool.
 	Arguments map[string]any
 	// Usage is the token usage for this decision call, summing the initial and
-	// (when triggered) the corrective-retry completion (OGA-420). Zero counts.
+	// (when triggered) the corrective-retry completion. Zero counts.
 	Usage TokenUsage
 	// UsageAvailable is true when the proxy reported usage for at least one of
 	// the decision completions. False → Usage is zero and must not be read as a
 	// real "0 tokens".
 	UsageAvailable bool
-	// Clarification is set when the model chose the reactive `clarify` outcome
-	// (OGA-446): pause and ask the user. When set, ToolName is empty and Final is
+	// Clarification is set when the model chose the reactive `clarify` outcome:
+	// pause and ask the user. When set, ToolName is empty and Final is
 	// false — the pipeline emits an input-required turn and executes no tool.
 	Clarification *ClarificationPayload
 }
@@ -117,7 +117,7 @@ type nextStepWire struct {
 		Tool      string         `json:"tool"`
 		Arguments map[string]any `json:"arguments"`
 	} `json:"action"`
-	// Clarify is the reactive-only third outcome (OGA-446): pause and ask the
+	// Clarify is the reactive-only third outcome: pause and ask the
 	// user. Only honored when the request enabled AllowClarification.
 	Clarify *struct {
 		Question         string          `json:"question"`
@@ -159,9 +159,9 @@ Respond with a SINGLE JSON object only (no prose, no markdown fences), one of:
   {"thought": "<why you have enough>", "final": true}`
 
 // nextStepClarifyContract is appended to the decision prompt ONLY when the
-// request enables AllowClarification (reactive path, OGA-446). It adds the third
+// request enables AllowClarification (reactive path). It adds the third
 // outcome and instructs WHEN to use it. The proactive path never appends this,
-// so its contract is byte-identical to pre-OGA-446 (Property 1).
+// so its contract is byte-identical to the one without clarification.
 const nextStepClarifyContract = `
 
 You may ALSO pause to ask the user when you genuinely cannot proceed safely on
@@ -187,7 +187,7 @@ Respond with ONLY one JSON object, either
 
 // RequestNextStep issues one ReAct decision call and returns the parsed
 // decision. It is self-correcting: on a parse failure it retries once with a
-// corrective turn (mirrors RequestPlan / OGA-387). Transport errors are
+// corrective turn (mirrors RequestPlan). Transport errors are
 // returned without a corrective retry.
 func RequestNextStep(
 	ctx context.Context,
@@ -207,7 +207,7 @@ func RequestNextStep(
 	}
 
 	// Usage accumulator for this decision turn — sums the initial completion and
-	// the corrective-retry completion when one is needed (OGA-420).
+	// the corrective-retry completion when one is needed.
 	var usage TokenUsage
 	var usageAvail bool
 	accUsage := func(u *gateway.Usage) {
@@ -274,7 +274,7 @@ func parseNextStep(raw string) (*NextStepDecision, error) {
 		}
 		return d, nil
 	}
-	// No action provided → treat as final (mirrors pre-OGA-446 behavior).
+	// No action provided → treat as final (as before clarification existed).
 	if w.Action == nil || strings.TrimSpace(w.Action.Tool) == "" {
 		d.Final = true
 		return d, nil
@@ -290,7 +290,7 @@ func parseNextStep(raw string) (*NextStepDecision, error) {
 // renderToolPalette lists the available tools for the system prompt. When
 // ToolSchemas are supplied, each tool renders with its description and a compact
 // summary of its input arguments (names + types, required marked with *) so the
-// model emits correct arguments rather than guessing (OGA-419 G1). Tools present
+// model emits correct arguments rather than guessing. Tools present
 // only in schemas are appended to the palette; tools without a schema render as
 // bare names. The union order is: names first (declaration order), then
 // schema-only names.
@@ -344,13 +344,13 @@ func renderToolPalette(tools []string, schemas []ToolSchema) string {
 }
 
 // maxSchemaSummaryLen bounds the per-tool argument summary so a verbose schema
-// can't blow the decision-prompt token budget. Raised (OGA-470) to accommodate
+// can't blow the decision-prompt token budget. Raised to accommodate
 // per-property descriptions, which carry the platform's per-mode required-field
 // guidance (e.g. kg_geotemporal "snapshot needs `valid_at`; geofence needs `from`…").
 const maxSchemaSummaryLen = 1400
 
 // maxPropDescLen bounds a single property's rendered description so one verbose
-// field can't crowd out the others within maxSchemaSummaryLen (OGA-470).
+// field can't crowd out the others within maxSchemaSummaryLen.
 const maxPropDescLen = 160
 
 // summarizeSchema renders a compact, token-bounded view of a JSON Schema's
@@ -404,7 +404,7 @@ func summarizeSchema(raw json.RawMessage) string {
 			b.WriteString(typ)
 			// Render the allowed values for a constrained field so the model
 			// picks a valid one instead of inventing a plausible-looking value
-			// (e.g. mode "single" when the enum is range|multi) — OGA-431.
+			// (e.g. mode "single" when the enum is range|multi).
 			if len(p.Enum) > 0 {
 				b.WriteString("=")
 				b.WriteString(summarizeEnum(p.Enum))
@@ -416,7 +416,7 @@ func summarizeSchema(raw json.RawMessage) string {
 		}
 		// Render the field's description (when present) so the tool author's
 		// per-field guidance — e.g. the per-mode required-field matrix on a
-		// `mode` field — reaches the planner, not just the bare type (OGA-470).
+		// `mode` field — reaches the planner, not just the bare type.
 		if d := strings.TrimSpace(p.Description); d != "" {
 			b.WriteString(": ")
 			b.WriteString(truncateRunes(d, maxPropDescLen))
@@ -440,7 +440,7 @@ func summarizeSchema(raw json.RawMessage) string {
 // truncateRunes returns s limited to at most n runes, appending "…" when it had
 // to cut. It is rune-safe: unlike a raw byte slice it never splits a multibyte
 // rune, so descriptions containing characters like "→" or "≥" can't be turned
-// into invalid UTF-8 in the decision prompt (OGA-470).
+// into invalid UTF-8 in the decision prompt.
 func truncateRunes(s string, n int) string {
 	if n <= 0 {
 		return ""

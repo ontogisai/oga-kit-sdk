@@ -38,7 +38,7 @@ import (
 func NewProactiveMessageHandler() agent.MessageHandlerFunc {
 	// schemaCache memoizes discovered MCP tool input schemas for the lifetime
 	// of this handler so the proactive planner renders correct tool-argument
-	// summaries instead of guessing parameter names (OGA-431).
+	// summaries instead of guessing parameter names.
 	schemaCache := newToolSchemaCache()
 	return func(ctx context.Context, rt *agent.DefaultRuntime, msg *agent.A2AMessage) (*agent.A2AResponse, error) {
 		if msg.Params == nil || msg.Params.Message == nil {
@@ -59,8 +59,7 @@ func NewProactiveMessageHandler() agent.MessageHandlerFunc {
 // WithAgentDelegation delegations, whatever the kit gave
 // NewDefaultStreamHandler. Until v1.1.0 this path ran the one-shot
 // PlanAndExecute, which planned from tool names alone, added _prior_result and
-// undeclared ID fields to dependent steps, and could not retry a refused call
-// (OGA-1189).
+// undeclared ID fields to dependent steps, and could not retry a refused call.
 //
 // Confirm-before-write is off here: a confirmation turn needs the
 // pending_action_context resume token, which only the streaming route carries
@@ -109,7 +108,7 @@ func handleProactive(ctx context.Context, rt *agent.DefaultRuntime, msg *agent.A
 	// should acknowledge quickly and process async"). Grounding + LLM
 	// reasoning + SubmitAction routinely exceed that window; running them on
 	// the inbound request context means the router's timeout cancels the work
-	// before any proposal is submitted (OGA-343). So we acknowledge receipt
+	// before any proposal is submitted. So we acknowledge receipt
 	// immediately and run the reasoning on a DETACHED context whose lifetime
 	// is the agent's own reasoning budget, not the router's delivery-ack
 	// window. context.WithoutCancel preserves request-scoped values (tenant,
@@ -152,7 +151,7 @@ func runProactiveReasoning(ctx context.Context, rt *agent.DefaultRuntime, event 
 	}
 	// Discover the profile tool palette's input schemas (cached) so the planner
 	// renders correct tool-argument summaries instead of guessing parameter
-	// names (OGA-431). Degrades to names-only when discovery is unavailable.
+	// names. Degrades to names-only when discovery is unavailable.
 	tools := agent.UniqueTools(profile)
 	toolSchemas := schemaCache.schemasFor(ctx, deps.Gateway, tools)
 	input := Input{
@@ -161,8 +160,8 @@ func runProactiveReasoning(ctx context.Context, rt *agent.DefaultRuntime, event 
 		Actor:          agent.EventActor{Type: "domain_agent", ID: profile.AgentID, DisplayName: profile.Name},
 		AssemblyPrompt: proactiveAssemblyPrompt(profile, candidates),
 		// Persona + palette for the planner. The proactive palette is the
-		// profile tool union (kg_* + Tier-3) ONLY — it never contains an
-		// agent-delegation capability (OGA-419 Property 5). The grounding
+		// profile tool union (kg_* + the kit's own tools) ONLY — it never contains an
+		// agent-delegation capability. The grounding
 		// strategy is passed as ADVISORY hints (same struct as the profile),
 		// and the resolved event facts seed the planner so it derives concrete
 		// tool arguments without {placeholder} substitution.
@@ -173,8 +172,7 @@ func runProactiveReasoning(ctx context.Context, rt *agent.DefaultRuntime, event 
 	planner := NewLLMToolPlanner(deps.Gateway, agent.DefaultPlannerConfig())
 
 	decision, _, usage, usageAvail, err := RunSyncWithUsage[agent.ActionDecision](ctx, NewPipeline(), deps, input, planner, schema)
-	// Log the proactive reasoning's token cost regardless of outcome (OGA-420
-	// Gap 2/4): the proactive stream→collect path has no UI consumer, so this
+	// Log the proactive reasoning's token cost regardless of outcome: the proactive stream→collect path has no UI consumer, so this
 	// always-on aggregate line is the only place its cost is observable. Emitted
 	// even on error (tokens were still spent) and labelled when the proxy
 	// reported no usage. The per-turn breakdown is available under
@@ -195,7 +193,7 @@ func runProactiveReasoning(ctx context.Context, rt *agent.DefaultRuntime, event 
 
 	if decision.ActionType == "" || decision.ActionType == agent.ActionNoOp {
 		// The rationale is LLM text grounded on the tenant's knowledge graph, i.e.
-		// customer data, so only its size is logged (OGA-1036). Logging the text,
+		// customer data, so only its size is logged. Logging the text,
 		// even behind a debug flag, needs the operator's approval first.
 		slog.InfoContext(ctx, "agent reasoned no action warranted",
 			"agent_id", profile.AgentID, "event_type", event.EventType,
@@ -340,8 +338,8 @@ func proactiveQuery(e *agent.ProactiveEvent) string {
 }
 
 // proactiveSeedFacts renders the triggering event as a readable facts block the
-// planner grounds on (OGA-419). It replaces the former {placeholder}
-// substitution (OGA-350): instead of templating tool arguments, the concrete
+// planner grounds on. It replaces the former {placeholder}
+// substitution: instead of templating tool arguments, the concrete
 // event facts (entity_id, type, severity, payload) are given to the LLM, which
 // derives the tool arguments itself in the ReAct loop. Payload keys are sorted
 // for deterministic output.
@@ -393,7 +391,7 @@ func proactiveAssemblyPrompt(p *agent.DomainAgentProfile, candidates []agent.Act
 		// Render the action's payload schema inline so the LLM knows the
 		// required fields and enum constraints it must satisfy. Without this
 		// the LLM guesses payload fields and the post-hoc schema validation in
-		// RunSync rejects the output (OGA-343). When PayloadSchema is nil
+		// RunSync rejects the output. When PayloadSchema is nil
 		// (type=existing without an override) the platform lifts the schema
 		// from the active ontology at execution time, so no inline schema is
 		// emitted and the LLM fills a best-effort payload.

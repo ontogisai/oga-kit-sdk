@@ -171,7 +171,7 @@ func (r *Runtime) handleToolsCall(ctx context.Context, w http.ResponseWriter, id
 	)
 
 	// Calls the handler makes through the gateway client are held to this
-	// tool's declared composition (OGA-1121).
+	// tool's declared composition.
 	ctx = gateway.WithToolComposition(ctx, tool.Name, tool.Composition)
 	result, err := tool.Handler(ctx, params.Arguments)
 	if err != nil {
@@ -180,7 +180,7 @@ func (r *Runtime) handleToolsCall(ctx context.Context, w http.ResponseWriter, id
 		// into its structured tool error OGA-MCPG-DEPS-4003, with err.Error()
 		// (capped at 512 bytes) in the message, so a caller sees isError and a
 		// kit agent behind the Platform Gateway gets HTTP 424 and a
-		// gateway.ToolError (OGA-1133). A successful result reaches the caller
+		// gateway.ToolError. A successful result reaches the caller
 		// unchanged.
 		writeJSONRPCResult(w, id, mcpErrorResult(err))
 		return

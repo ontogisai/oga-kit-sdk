@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// OGA-1036: a schema failure's message is logged at WARN and returned into an
+// A schema failure's message is logged at WARN and returned into an
 // ERROR log. The library quotes the offending instance value for pattern and
 // format failures, and that value is LLM output grounded on tenant data. The
 // summary keeps the location and the failing keyword only.

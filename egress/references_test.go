@@ -6,11 +6,11 @@ import (
 	"testing"
 )
 
-// platformReferencesRequestJSON is an entity-lane request carrying references
-// (OGA-1190), marshalled from the platform's internal/egress.SyncRequest.
+// platformReferencesRequestJSON is an entity-lane request carrying references,
+// marshalled from the platform's own SyncRequest.
 //
 // RECONCILED like platformResolvedRefsRequestJSON: the platform holds the same
-// bytes in internal/egress/references_wire_test.go and asserts that marshalling
+// bytes in its own wire test and asserts that marshalling
 // produces them. Keep the two copies identical. It pins the field ORDER too:
 // references sits between parent_refs and type_ancestry.
 //

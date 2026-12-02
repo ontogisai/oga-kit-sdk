@@ -14,7 +14,7 @@ import (
 )
 
 // Sync now: run one drain of a poll binding on demand, and report the binding's
-// latest drain (OGA-1270).
+// latest drain.
 //
 // Without a platform-owned schedule ([PlatformOwnsPolling]) a poll binding
 // otherwise drains only on its ticker, so an operator who has just

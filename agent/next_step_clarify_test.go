@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// OGA-446: the clarify outcome + its reactive-only contract gate.
+// The clarify outcome + its reactive-only contract gate.
 
 func TestRequestNextStep_ParsesClarify(t *testing.T) {
 	gw := &fakeGateway{chatResponses: []chatResponse{
@@ -60,8 +60,8 @@ func TestRequestNextStep_ClarifyWinsOverAction(t *testing.T) {
 }
 
 // Property 1 support: the clarify contract is present in the decision prompt
-// ONLY when AllowClarification is true. When false the prompt is the pre-OGA-446
-// two-outcome contract.
+// ONLY when AllowClarification is true. When false the prompt is the
+// two-outcome contract without clarification.
 func TestRequestNextStep_ClarifyContractGatedByAllowClarification(t *testing.T) {
 	const marker = `"clarify"`
 

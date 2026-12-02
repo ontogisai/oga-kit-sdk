@@ -14,8 +14,8 @@ import (
 
 // TestNewClientFromEnv_BootstrapMintsAndAuthenticates verifies that in
 // bootstrap mode the env client mints a workload token and sends it as the
-// bearer on outbound tool calls (OGA-421 — the fix for the OGA-417 prereq-2
-// gap where the tools sidecar called the gateway tokenless).
+// bearer on outbound tool calls (a tools sidecar must
+// never call the gateway tokenless).
 func TestNewClientFromEnv_BootstrapMintsAndAuthenticates(t *testing.T) {
 	var lastAuth atomic.Value
 	lastAuth.Store("")
@@ -66,7 +66,7 @@ func TestNewClientFromEnv_BootstrapMintsAndAuthenticates(t *testing.T) {
 // bootstrap identity: no managed token, a no-op Closer, and no Authorization
 // header on requests (which the gateway refuses with 401; the client never
 // invents a credential). A token file left at the path the removed legacy mode
-// read (AGENT_SERVICE_TOKEN_PATH) is not read (OGA-1134).
+// read (AGENT_SERVICE_TOKEN_PATH) is not read.
 func TestNewClientFromEnv_TokenlessWhenNoBootstrap(t *testing.T) {
 	var hadAuth atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

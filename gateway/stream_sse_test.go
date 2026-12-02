@@ -11,7 +11,7 @@ import (
 
 // TestInvokeAgentStream_ParsesSSE verifies InvokeAgentStream parses SSE framing
 // (event:/data:/blank-line) and yields each event's data JSON, skipping the
-// [DONE] sentinel, comments, and event: lines (OGA-419 G3).
+// [DONE] sentinel, comments, and event: lines.
 func TestInvokeAgentStream_ParsesSSE(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Accept"); got != "text/event-stream" {

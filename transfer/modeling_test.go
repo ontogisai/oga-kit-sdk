@@ -62,7 +62,7 @@ func TestEntityTypeDef_LogicalWireRoundTrip(t *testing.T) {
 func TestEntityTypeDef_PhysicalDefaultOmitsFields(t *testing.T) {
 	t.Parallel()
 	fc := &transfer.FakeCommitClient{}
-	w := transfer.NewOntologyWriter(fc, "built-environment")
+	w := transfer.NewOntologyWriter(fc, "example-kit")
 	ctx := context.Background()
 
 	if err := w.WriteEntityType(ctx, transfer.EntityTypeDef{Name: "WorkOrder"}); err != nil {
@@ -87,7 +87,7 @@ func TestEntityTypeDef_PhysicalDefaultOmitsFields(t *testing.T) {
 }
 
 // TestRelationshipTypeDef_JSONContract locks the RelationshipTypeDef JSON
-// contract (OGA-584 C7): the hybrid Materialization + PhysicalType fields
+// contract: the hybrid Materialization + PhysicalType fields
 // round-trip with the expected json tags, and both are omitted when empty
 // (a physical relationship type stays back-compatible on the wire).
 //

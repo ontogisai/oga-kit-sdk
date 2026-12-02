@@ -1,11 +1,10 @@
 // Package streampipeline is the shared streaming orchestrator used by the
-// platform's Knowledge Agent and every kit-supplied domain agent (OGA-303,
-// OGA-419).
+// platform's Knowledge Agent and every kit-supplied domain agent.
 //
 // The pipeline drives an interleaved ReAct loop (Reason -> Act -> Observe ->
 // repeat): one decision per turn, made against the full transcript of prior
-// observations. This replaces the previous plan-once-then-execute model
-// (OGA-419). The canonical event sequence per turn:
+// observations. This replaces the previous plan-once-then-execute model.
+// The canonical event sequence per turn:
 //
 //	task/reasoning (the "Thought")
 //	  -> task/plan (evolving — the decided step appended)
@@ -54,7 +53,7 @@ type Planner interface {
 // pipeline owns it and appends to History after each executed step.
 type PlanState struct {
 	// Query is the user/seed query handed to the planner. On the investigation
-	// path it carries the PLANNING-framed proposal context (OGA-398).
+	// path it carries the PLANNING-framed proposal context.
 	Query string
 
 	// Persona is the system prompt + tool palette for this agent/path. The
@@ -64,7 +63,7 @@ type PlanState struct {
 	// GroundingStrategy is the kit-declared grounding strategy surfaced as
 	// ADVISORY hints (recommended tools, arguments, ordering, rationale). It is
 	// populated whenever the agent has a profile strategy (domain agents, on
-	// BOTH the proactive and reactive paths — OGA-419), and empty for
+	// BOTH the proactive and reactive paths), and empty for
 	// profile-less platform agents (the Knowledge Agent). Under the ReAct loop
 	// these are hints, never a forced chain: Condition is a suggested-when hint,
 	// Required is strongly-advised, DependsOn is an ordering hint, MaxResults is
@@ -101,12 +100,12 @@ type PlannerPersona struct {
 	// ToolSchemas optionally carries richer per-tool detail (description +
 	// JSON-Schema inputs) for the tools in the palette. When present, the
 	// decision prompt renders each tool's argument names + types so the model
-	// emits correct arguments instead of guessing (OGA-419 G1). The Knowledge
+	// emits correct arguments instead of guessing. The Knowledge
 	// Agent populates these from discovered MCP tools; tools without a matching
 	// schema render as bare names.
 	ToolSchemas []agent.ToolSchema
 
-	// AllowClarification enables the reactive-only `clarify` outcome (OGA-446).
+	// AllowClarification enables the reactive-only `clarify` outcome.
 	// Reactive handlers set it true; the proactive handler leaves it false so its
 	// decision contract stays byte-identical (Property 1).
 	AllowClarification bool
@@ -125,13 +124,13 @@ type Decision struct {
 	// Step is the action to execute this turn. Nil iff Done.
 	Step *ToolPlanStep
 
-	// Clarification is set when the planner chose the reactive `clarify` outcome
-	// (OGA-446): pause and ask the user. When set, Done is false and Step is nil;
+	// Clarification is set when the planner chose the reactive `clarify` outcome:
+	// pause and ask the user. When set, Done is false and Step is nil;
 	// the pipeline emits an input-required turn and executes no tool.
 	Clarification *agent.ClarificationPayload
 
-	// Usage is the LLM token usage the planner spent producing this decision
-	// (OGA-420). Zero for non-LLM planners (e.g. precomputed seed steps).
+	// Usage is the LLM token usage the planner spent producing this decision.
+	// Zero for non-LLM planners (e.g. precomputed seed steps).
 	Usage agent.TokenUsage
 
 	// UsageAvailable is true when Usage carries real counts from the proxy.

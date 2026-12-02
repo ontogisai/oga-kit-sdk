@@ -4,14 +4,12 @@
 // # Architecture
 //
 // Domain kits ship loader sidecar containers in their tar.gz bundles. The
-// platform's DataImportWorkflow looks up the running sidecar in the sidecar
-// registry and calls into it over HTTP using the contract defined in this
+// platform looks up the running sidecar and calls into it over HTTP using the contract defined in this
 // package. The platform never sees domain-specific format parsing logic —
 // that lives entirely inside the kit's loader binary.
 //
 //	┌──────────────────────────────┐
-//	│  Platform DataImportWorkflow │
-//	│  (oga-platform)              │
+//	│  Platform                    │
 //	└─────────────┬────────────────┘
 //	              │  POST /load
 //	              │  GET /jobs/{id}
@@ -50,7 +48,6 @@
 //
 // # Platform usage
 //
-// Platform code uses [Client] to call into running loader sidecars from the
-// DataImportWorkflow. The client is transport-only; activity-level retries
-// and observability are handled by Temporal.
+// Platform code uses [Client] to call into running loader sidecars. The
+// client is transport-only; the caller owns retries and observability.
 package loader
