@@ -11,7 +11,7 @@ import (
 	"github.com/ontogisai/oga-kit-sdk/internal/redact"
 )
 
-// OGA-1134: the ReAct log's terminal status line quotes the status error's
+// The ReAct log's terminal status line quotes the status error's
 // message, and what fills that message is not checked (an upstream error can
 // quote a response body). The line quotes at most redact.MaxQuotedBody bytes
 // of it, like any body quoted in an error.

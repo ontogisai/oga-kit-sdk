@@ -126,7 +126,7 @@ func TestMergeToolSchemas_DiscoveredWins(t *testing.T) {
 	}
 }
 
-// TestSchemasFor_CarriesMutatesFlag verifies the OGA-446 mutation flag flows
+// TestSchemasFor_CarriesMutatesFlag verifies the mutation flag flows
 // from the gateway tools/list discovery into the planner's ToolSchema, so kit
 // agents get the platform's authoritative confirm-before-write signal instead
 // of relying on the name heuristic.

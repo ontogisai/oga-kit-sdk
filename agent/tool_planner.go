@@ -6,8 +6,7 @@
 // tools to call, the runtime executes them via the Platform Access
 // Gateway, and feeds results back to the LLM for final assembly.
 //
-// This mirrors the pattern used by the platform's Knowledge Agent
-// (internal/agent/knowledge_agent.go: AgentgatewayToolPlanner).
+// This mirrors the pattern used by the platform's Knowledge Agent.
 package agent
 
 import (
@@ -79,7 +78,7 @@ type PlannerConfig struct {
 	MaxTokens int
 
 	// Temperature overrides the sampling temperature for planning/decision
-	// calls (OGA-420). Pointer so 0.0 is distinguishable from unset (gateway
+	// calls. Pointer so 0.0 is distinguishable from unset (gateway
 	// default). Lets the cheap decision role be tuned independently of assembly.
 	Temperature *float64
 }
@@ -114,7 +113,7 @@ type GatewayClient interface {
 //
 // Deprecated: the one-shot planner plans from tool names without their input
 // schemas and cannot retry a refused call, so a guessed argument fails the step
-// now that the platform refuses arguments a tool does not declare (OGA-1189).
+// now that the platform refuses arguments a tool does not declare.
 // A dependent step of a platform tool gets the ID fields its schema declares,
 // discovered through gw when gw lists tools (as *gateway.PlatformGatewayClient
 // does); without a schema it gets none.
@@ -276,7 +275,7 @@ func UniqueTools(profile *DomainAgentProfile) []string {
 // a JSON-only plan object. Transport/empty-response errors are returned without
 // a corrective retry (resending the same prompt would not help). This is the
 // single retry point so BOTH the streaming pipeline and the non-streaming
-// PlanAndExecute inherit the behavior (OGA-387).
+// PlanAndExecute inherit the behavior.
 func RequestPlan(
 	ctx context.Context,
 	gw GatewayClient,
@@ -337,7 +336,7 @@ func requestPlanContent(
 }
 
 // requestPlanContentUsage is requestPlanContent that also returns the LLM token
-// usage for the call (OGA-420). Usage is nil when the proxy did not report it.
+// usage for the call. Usage is nil when the proxy did not report it.
 func requestPlanContentUsage(
 	ctx context.Context,
 	gw GatewayClient,
@@ -509,7 +508,7 @@ func plainAnswer(
 //     proposal-framed ProactiveReasoning.SystemPrompt: that prompt instructs
 //     the model to emit a prose description + reasoning, which, prepended to
 //     a JSON-mandating planner prompt, made the model reply in prose and fail
-//     plan parsing (OGA-387). When PlanningContext is empty (the common case)
+//     plan parsing. When PlanningContext is empty (the common case)
 //     the planner prompt has no domain block at all.
 //   - Layer 2: the shared PlannerPromptTemplate (see constants.go) — same
 //     RULES + TOOL USAGE PATTERNS + EXAMPLES the platform Knowledge Agent

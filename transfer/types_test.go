@@ -23,7 +23,7 @@ func TestValidateLocaleKeys_AcceptsFullBCP47(t *testing.T) {
 	}
 }
 
-// TestValidateLocaleKeys_RejectsShortForms verifies the OGA-51 contract:
+// TestValidateLocaleKeys_RejectsShortForms verifies the contract:
 // short-form language-only tags MUST be rejected.
 func TestValidateLocaleKeys_RejectsShortForms(t *testing.T) {
 	cases := []struct {

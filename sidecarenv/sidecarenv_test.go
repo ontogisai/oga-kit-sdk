@@ -2,8 +2,8 @@ package sidecarenv
 
 import "testing"
 
-// TestNamesMatchThePlatform pins each name to the variable the platform's
-// Sidecar Manager sets (oga-platform internal/sidecar/manager.go). Renaming one
+// TestNamesMatchThePlatform pins each name to the variable the platform
+// sets. Renaming one
 // here breaks every sidecar that reads it, so a change must start on the
 // platform side.
 func TestNamesMatchThePlatform(t *testing.T) {

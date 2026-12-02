@@ -15,15 +15,15 @@ import (
 // file (the platform's current kit schema version).
 const manifestAPIVersion = "ontogis.ai/v1"
 
-// Kit tool-manifest emission (OGA-582).
+// Kit tool-manifest emission.
 //
-// A kit declares each Tier 3 tool ONCE as an mcptools.Tool (metadata + JSON
+// A kit declares each of its tools ONCE as an mcptools.Tool (metadata + JSON
 // schema + handler). The runtime serves it via tools/list; RenderToolsManifest
 // renders the SAME set into tools/*.yaml — the file the platform parses at
 // install to deploy the sidecar and register the tools in the MCP catalog.
 // Because the schema is a Go value marshaled here (never hand-authored YAML),
-// the two can never diverge and a localized-object property description (the
-// OGA-582 bug) is structurally impossible. This replaces the per-kit
+// the two can never diverge and a localized-object property description is
+// structurally impossible. This replaces the per-kit
 // tooldefs-package + generator + bespoke renderer with one SDK-owned emitter
 // every kit reuses.
 
@@ -33,7 +33,7 @@ const manifestAPIVersion = "ontogis.ai/v1"
 type ManifestMeta struct {
 	// Name is metadata.name — the tool-definitions file name, which is also the
 	// sidecar registration name the platform catalog keys on
-	// (e.g. "built-environment-tier3-tools").
+	// (e.g. "example-kit-tools").
 	Name string
 	// DisplayName / Description are the localized file-level display strings.
 	DisplayName map[string]string
@@ -43,7 +43,7 @@ type ManifestMeta struct {
 	Version string
 	// Tier is metadata.tier (3 for domain sidecar tools).
 	Tier int
-	// Domain is metadata.domain (e.g. "built-environment").
+	// Domain is metadata.domain (e.g. "example-domain").
 	Domain string
 	// Sidecar describes the MCP server container that hosts the tools.
 	Sidecar SidecarMeta
@@ -130,7 +130,7 @@ func RenderToolsManifest(tools []Tool, meta ManifestMeta) ([]byte, error) {
 		seen[t.Name] = true
 
 		// Validate the schema up front — a non-string property description
-		// (OGA-582) or any structural error fails the render, not a later upload.
+		// or any structural error fails the render, not a later upload.
 		var schemaMap map[string]any
 		if err := json.Unmarshal(t.InputSchema, &schemaMap); err != nil {
 			return nil, fmt.Errorf("tool %q: input_schema is not valid JSON: %w", t.Name, err)
@@ -138,7 +138,7 @@ func RenderToolsManifest(tools []Tool, meta ManifestMeta) ([]byte, error) {
 		if err := sdkmanifest.ValidateToolInputSchema(t.Name, schemaMap); err != nil {
 			return nil, err
 		}
-		// The composition is the sidecar's tool grant (OGA-1121): a name the
+		// The composition is the sidecar's tool grant: a name the
 		// platform would refuse fails the render, not the kit upload.
 		if err := sdkmanifest.ValidateCompositionReference(meta.Name, t.Name, t.Composition); err != nil {
 			return nil, err

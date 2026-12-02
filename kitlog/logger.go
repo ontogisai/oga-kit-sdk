@@ -32,7 +32,7 @@ type Options struct {
 	Fields []slog.Attr
 }
 
-// New builds a *slog.Logger with a handler matching the oga-platform baseline:
+// New builds a *slog.Logger with a handler matching the platform's baseline:
 //
 //	slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: LevelFromEnv()}))
 //

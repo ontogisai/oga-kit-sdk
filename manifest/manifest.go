@@ -24,7 +24,7 @@ type KitManifest struct {
 
 // KitMetadata contains identifying information about the kit.
 type KitMetadata struct {
-	// Name is the kit identifier (e.g., "built-environment", "anycompany-maintenance").
+	// Name is the kit identifier (e.g., "example-kit", "anycompany-maintenance").
 	Name string `yaml:"name"`
 
 	// Version is the semantic version of this kit release.
@@ -33,8 +33,7 @@ type KitMetadata struct {
 	// DisplayName is the human-readable name, keyed by full BCP-47 locale
 	// tag (e.g., "en-US", "vi-VN"). Short-form keys ("en", "vi") are
 	// rejected by Validate so kit authors can never silently disagree
-	// with the platform's locale parsing. The convention is enforced
-	// in OGA-51.
+	// with the platform's locale parsing.
 	DisplayName map[string]string `yaml:"display_name"`
 
 	// Description is a detailed description, keyed by full BCP-47 locale
@@ -92,8 +91,7 @@ type KitSpec struct {
 	SampleData []string `yaml:"sample_data,omitempty"`
 
 	// SourceConnectors declares continuous-ingress Source Connectors the
-	// platform deploys as sidecars at install time (continuous-ingress-connectors
-	// spec). Replaces the former ingestion_templates field. Each connector
+	// platform deploys as sidecars at install time. Replaces the former ingestion_templates field. Each connector
 	// serves one or more (external_system, source_type) bindings; the platform
 	// owns persistence, resolution, and validation of the records the connector
 	// emits via the transfer contract.
@@ -105,7 +103,7 @@ type KitSpec struct {
 	Loaders []LoaderSpec `yaml:"loaders,omitempty"`
 
 	// EgressSyncs declares egress-sync components the platform deploys as
-	// sidecars at install time and then DRIVES (kg-egress-sync): a resumable
+	// sidecars at install time and then DRIVES: a resumable
 	// Day-1 bulk push of the declared entity types plus continuous Day-2 change
 	// sync. The OUTBOUND counterpart of SourceConnectors — the component maps
 	// entities to an external system of record and returns that system's id per
@@ -123,8 +121,7 @@ type KitSpec struct {
 	// platform built-in agents (Frontier, Knowledge). Each entry MUST specify
 	// both the target agent and the file path. The platform composes the
 	// agent's system prompt from a neutral base + these fragments + dynamic
-	// runtime context — see oga-platform spec
-	// platform-agent-prompt-composition for the full design.
+	// runtime context.
 	PromptFragments []PromptFragmentEntry `yaml:"prompt_fragments,omitempty"`
 
 	// Extensibility defines namespace policies for extension kits.
@@ -134,14 +131,14 @@ type KitSpec struct {
 	Workflows []WorkflowConfig `yaml:"workflows,omitempty"`
 
 	// Policies lists kit-scoped PBAC policies the platform installer
-	// registers at install time (OGA-277). Each entry produces one Policy
+	// registers at install time. Each entry produces one Policy
 	// record under the tenant's namespace with the deterministic ID
 	//
 	//   kit-{kit_id}-{tenant_id}-{id_suffix}
 	//
 	// Re-installs upsert via the same ID; uninstall archives (does NOT hard-
 	// delete) so audit trails survive. The shape mirrors the platform's
-	// internal/domainkit.KitPolicySpec exactly so YAML authored against
+	// kit policy declaration exactly so YAML authored against
 	// either type round-trips through the other without translation.
 	//
 	// See the platform's pbac-enhancements design doc (Component K3 —
@@ -149,16 +146,16 @@ type KitSpec struct {
 	// of CEL activation variables expressions can reference.
 	Policies []KitPolicySpec `yaml:"policies,omitempty"`
 
-	// Monitors lists kit-declared time-series anomaly monitors (OGA-319). The
+	// Monitors lists kit-declared time-series anomaly monitors. The
 	// anomaly-monitor service runs detection per (tenant, source_id, metric)
 	// for the declared (entity_type, metric) pairs and materializes
 	// EntityAnomalyEvent triggers. The shape mirrors the platform's
-	// internal/anomalymonitor.RawMonitorConfig exactly so YAML authored against
+	// monitor configuration exactly so YAML authored against
 	// either type round-trips without translation.
 	Monitors []MonitorSpec `yaml:"monitors,omitempty"`
 
-	// Modeling opts a kit into the hybrid ontology modeling mode
-	// (OGA-584 / hybrid-ontology-modeling design). When absent the kit is
+	// Modeling opts a kit into the hybrid ontology modeling mode.
+	// When absent the kit is
 	// "typed" — one physical vertex type per ontology class, exactly as
 	// before this field existed (default-off). When mode is "hybrid" the
 	// kit declares a small set of materialised functional physical types;
@@ -326,8 +323,8 @@ type SourceConnectorSpec struct {
 
 	// Image is the container image reference (with digest) for the connector
 	// sidecar. DEPRECATED as the declaration site: declare the image under
-	// container.image instead, consistent with agents / MCP servers / loaders
-	// (OGA-637). This top-level field is still honored as a fallback for kits
+	// container.image instead, consistent with agents / MCP servers / loaders.
+	// This top-level field is still honored as a fallback for kits
 	// authored before the convention converged; when both are set,
 	// container.image wins. Use EffectiveImage() to resolve.
 	Image string `yaml:"image,omitempty"`
@@ -338,21 +335,20 @@ type SourceConnectorSpec struct {
 
 	// Container holds the connector's deployment details. container.image is
 	// the CANONICAL place to declare the connector image (consistent with
-	// agents / MCP servers / loaders — OGA-637); it also carries port,
+	// agents / MCP servers / loaders); it also carries port,
 	// resources, and env. The connector's credentials and per-tenant settings
 	// are secret:// env values (see SidecarContainerSpec.Env), e.g.
 	//   container:
 	//     image: ghcr.io/acme/wo-connector@sha256:...
 	//     env:
-	//       WO_MGMT_URL: "secret://wo-mgmt-url"
-	//       WO_MGMT_API_KEY: "secret://wo-mgmt-api-key"
-	// Mirrors the platform's domainkit.SidecarContainerSpec field-for-field
-	// (continuous-ingress-connectors, OGA-437).
+	//       UPSTREAM_URL: "secret://upstream-url"
+	//       UPSTREAM_API_KEY: "secret://upstream-api-key"
+	// Mirrors the platform's sidecar container declaration field-for-field.
 	Container SidecarContainerSpec `yaml:"container,omitempty"`
 
 	// EdgeCompleteness declares that this connector's artifacts are the COMPLETE
 	// edge set for the assets they carry, so a relationship it stops declaring has
-	// ended and the platform closes it (OGA-930). Optional: absent means the
+	// ended and the platform closes it. Optional: absent means the
 	// connector asserts nothing and no edge it omits is ever closed.
 	//
 	// Declared HERE rather than on each artifact because a connector runs
@@ -363,13 +359,13 @@ type SourceConnectorSpec struct {
 	// converge without a rebuild.
 	//
 	// Replaces the artifact-header assertion that the platform used to read
-	// (transfer.Header.edge_completeness, removed in OGA-930).
+	// (transfer.Header.edge_completeness, since removed).
 	EdgeCompleteness *EdgeCompletenessSpec `yaml:"edge_completeness,omitempty"`
 
 	// ReceivesOutcomeReport opts this connector in to receiving a sync-outcome
 	// report for the submissions IT made — what the platform did with each
-	// artifact: counts, divergences, and a bounded list of rejected records
-	// (OGA-917). The platform POSTs the report to the connector's
+	// artifact: counts, divergences, and a bounded list of rejected records.
+	// The platform POSTs the report to the connector's
 	// [outcomereport.Path] endpoint.
 	//
 	// Receipt is per SIDECAR, not per kit. A kit may run a receiving connector
@@ -411,9 +407,9 @@ type SourceConnectorSpec struct {
 const OntologyCleanupRemoveEmptyOmitted = "remove_empty_omitted"
 
 // EdgeCompletenessSpec is a continuous feed's standing declaration that it submits
-// complete edge sets, and the vocabulary that declaration covers (OGA-930).
+// complete edge sets, and the vocabulary that declaration covers.
 //
-// Mirrors the platform's domainkit.EdgeCompletenessSpec field-for-field, so the
+// Mirrors the platform's edge-completeness declaration field-for-field, so the
 // block a local manifest.Parse accepts is the block an install accepts.
 //
 // The mode and the vocabulary are ONE block because neither is meaningful alone: a
@@ -440,7 +436,7 @@ type EdgeCompletenessSpec struct {
 	// or {"predicates": [...]}.
 	GovernedPredicatesFile string `yaml:"governed_predicates_file,omitempty"`
 	// RemoveUnlinkedRecords declares that a record this feed wrote and no longer
-	// carries has been deleted at the source once nothing links to it (OGA-1271).
+	// carries has been deleted at the source once nothing links to it.
 	// The platform then removes such a record when one of this feed's artifacts
 	// leaves it with no live edge: the feed owns it, the artifact neither carries
 	// nor names it, and no edge in either direction, under any predicate, reaches
@@ -456,7 +452,7 @@ type EdgeCompletenessSpec struct {
 
 // EffectiveImage returns the connector's container image, preferring the
 // canonical Container.Image and falling back to the deprecated top-level Image
-// for backward-compatibility (OGA-637). Kit authors should declare the image
+// for backward-compatibility. Kit authors should declare the image
 // under container.image; validate + the platform both resolve through here.
 func (c *SourceConnectorSpec) EffectiveImage() string {
 	if c.Container.Image != "" {
@@ -467,7 +463,7 @@ func (c *SourceConnectorSpec) EffectiveImage() string {
 
 // SidecarContainerSpec holds optional deployment overrides for a sidecar the
 // platform deploys from a kit manifest declaration. It mirrors the platform's
-// internal domainkit.SidecarContainerSpec field-for-field so a kit author gets
+// sidecar container declaration field-for-field so a kit author gets
 // the same parse result locally as at install time.
 type SidecarContainerSpec struct {
 	// Image overrides the image reference (specs that declare image at the
@@ -515,7 +511,7 @@ const (
 )
 
 // LoaderSpec is one loader sidecar. It mirrors the platform's
-// domainkit.LoaderSpec field for field, so a kit author gets the same parse
+// loader declaration field for field, so a kit author gets the same parse
 // result locally as at install.
 type LoaderSpec struct {
 	// Name is the loader's name within the kit.
@@ -591,8 +587,8 @@ func isValidSourceMode(m string) bool {
 }
 
 // KitPolicySpec declares one PBAC policy that the platform installer should
-// register at install time (OGA-277). The shape mirrors the platform-side
-// internal/domainkit.KitPolicySpec exactly, plus the same Level field, so a
+// register at install time. The shape mirrors the platform's
+// kit policy declaration exactly, plus the same Level field, so a
 // single YAML body works for both routing-level and data-level policies.
 //
 // Required fields: IDSuffix, Level, Name, Expression.
@@ -604,7 +600,7 @@ func isValidSourceMode(m string) bool {
 //
 //	kit-{kit_id}-{tenant_id}-{id_suffix}
 //
-// (see the platform's domainkit.KitPolicyID). The "kit-" prefix lets
+// (as the platform builds it). The "kit-" prefix lets
 // operator tooling distinguish kit-installed policies from operator-authored
 // ones (no prefix) and platform tenant defaults (which use "tenant-default-").
 type KitPolicySpec struct {
@@ -661,7 +657,7 @@ type KitPolicySpec struct {
 	// is left for the engine's CreatePolicy call at install time so the
 	// SDK manifest validator does not need to import cel-go.
 	//
-	// TargetEntityTypes also covers subclasses (platform OGA-1252): the policy
+	// TargetEntityTypes also covers subclasses: the policy
 	// applies to a resource whose class, or an ancestor of it in the tenant's
 	// ontology of record, is listed. The ancestors are the parent_type chain the
 	// ontology states, so a policy covers exactly the classes the ontology places
@@ -675,8 +671,8 @@ type KitPolicySpec struct {
 }
 
 // PolicyLevelRouting and PolicyLevelData are the recognized values of
-// KitPolicySpec.Level. Mirrors internal/domainkit.PolicyLevelRouting /
-// PolicyLevelData on the platform side.
+// KitPolicySpec.Level. Mirrors the platform's
+// policy levels.
 const (
 	PolicyLevelRouting = "routing"
 	PolicyLevelData    = "data"
@@ -685,7 +681,7 @@ const (
 // kitPolicyIDSuffixPattern is the canonical id_suffix shape: kebab-case,
 // 3-42 characters, lowercase letters/digits/hyphens, must start with a
 // letter and end with a letter or digit. Mirrors the platform's
-// internal/domainkit.kitPolicyIDSuffixPattern exactly.
+// rule exactly.
 const kitPolicyIDSuffixPattern = `^[a-z][a-z0-9-]{1,40}[a-z0-9]$`
 
 var kitPolicyIDSuffixRegex = regexp.MustCompile(kitPolicyIDSuffixPattern)
@@ -782,7 +778,7 @@ func Validate(m *KitManifest) error {
 	return nil
 }
 
-// validateModeling enforces the spec.modeling contract (OGA-584). An absent
+// validateModeling enforces the spec.modeling contract. An absent
 // block (nil) is valid — the kit defaults to typed. When present:
 //   - mode must be "" (treated as typed), "typed", or "hybrid".
 //   - when mode == hybrid: physical_types must be non-empty, each physical
@@ -997,7 +993,7 @@ func isASCIIPunct(c byte) bool {
 	return strings.IndexByte("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", c) >= 0
 }
 
-// validateKitPolicies enforces the per-entry rules of spec.policies (OGA-277):
+// validateKitPolicies enforces the per-entry rules of spec.policies:
 // id_suffix matches the canonical regex, level is "routing" or "data", name
 // and expression are non-empty, and id_suffix is unique within the kit.
 //
@@ -1005,7 +1001,7 @@ func isASCIIPunct(c byte) bool {
 // installer's CreatePolicy call at install time so we don't pull cel-go
 // into the SDK's manifest-only path.
 //
-// Mirrors the platform's internal/domainkit.validateKitPolicies exactly so
+// Mirrors the platform's install-time policy validation exactly so
 // kit authors get the same field-level error messages whether they validate
 // locally with this SDK or fail at install time on a tenant's platform.
 func validateKitPolicies(entries []KitPolicySpec) error {
@@ -1053,7 +1049,7 @@ func validateKitPolicies(entries []KitPolicySpec) error {
 	return nil
 }
 
-// Monitor detection methods (OGA-319). MVP supports zscore + threshold;
+// Monitor detection methods. Supported: zscore + threshold;
 // forecast-based detection is deferred.
 const (
 	MonitorMethodZScore    = "zscore"
@@ -1061,7 +1057,7 @@ const (
 )
 
 // MonitorSpec is a kit-declared time-series anomaly monitor (spec.monitors[]).
-// It mirrors the platform's internal/anomalymonitor.RawMonitorConfig field-for-
+// It mirrors the platform's monitor configuration field-for-
 // field (and YAML-tag-for-tag) so a manifest authored against this SDK type
 // validates identically at platform install time.
 //
@@ -1174,7 +1170,7 @@ func validateLoaders(loaders []LoaderSpec) error {
 }
 
 // validateMonitors checks each kit-declared anomaly monitor. Mirrors the
-// platform's internal/domainkit.validateMonitors + anomalymonitor validation so
+// platform's install-time monitor validation so
 // kit authors get the same field-level errors locally as at install time.
 func validateMonitors(monitors []MonitorSpec) error {
 	for i := range monitors {

@@ -77,7 +77,7 @@ func TestInvestigationLLMPlanner_BatchedSeedThenDelegate(t *testing.T) {
 	}
 }
 
-// TestInvestigationLLMPlanner_SkipSeedWhenGrounded covers OGA-419 Option 1: when
+// TestInvestigationLLMPlanner_SkipSeedWhenGrounded covers the skip-seed option: when
 // the thread already grounded the seeds recently, the planner skips the fetch
 // and delegates to the inner planner on turn 0 with a "grounded earlier" note.
 func TestInvestigationLLMPlanner_SkipSeedWhenGrounded(t *testing.T) {
@@ -238,7 +238,7 @@ func TestEnrichQueryWithInvestigationContext(t *testing.T) {
 }
 
 // seqStreamPlanner and the corrective-re-plan / degraded-narrative tests
-// (OGA-398) were removed in OGA-419: under the ReAct loop the inner planner is
+// were removed with the ReAct loop: under it the inner planner is
 // invoked one turn at a time (Next), so the planner no longer pre-composes a
 // full plan, performs an empty-plan corrective re-plan, or emits a degraded
 // "limited evidence" narrative. The augmented-query directive
@@ -266,7 +266,7 @@ func TestBuildInvestigationPlannerQuery_NoAssemblyConstraints(t *testing.T) {
 			t.Errorf("planner query missing %q\n--- got ---\n%s", want, out)
 		}
 	}
-	// MUST NOT carry the assembly-only constraints (the OGA-398 root cause).
+	// MUST NOT carry the assembly-only constraints.
 	for _, forbidden := range []string{
 		"grounded ONLY in the evidence",
 		"Do not propose a different action",
@@ -282,8 +282,7 @@ func TestBuildInvestigationPlannerQuery_NoAssemblyConstraints(t *testing.T) {
 	}
 }
 
-// TestSeedsAlreadyGrounded covers the handler's metadata flag reader (OGA-419
-// Option 1). It must fail safe to "not grounded" on absence/ambiguity so the
+// TestSeedsAlreadyGrounded covers the handler's metadata flag reader. It must fail safe to "not grounded" on absence/ambiguity so the
 // seed re-fetches rather than wrongly skipping.
 func TestSeedsAlreadyGrounded(t *testing.T) {
 	cases := []struct {
@@ -312,7 +311,7 @@ func TestSeedsAlreadyGrounded(t *testing.T) {
 
 // TestAugmentInvestigation_GraphRelativeNavigationNudge verifies both augment
 // directives steer the planner to traverse from the seed entity rather than
-// guess a tenant-specific entity_type (OGA-438 part a).
+// guess a tenant-specific entity_type.
 func TestAugmentInvestigation_GraphRelativeNavigationNudge(t *testing.T) {
 	ids := []string{"chiller-1"}
 	for _, out := range []string{

@@ -49,7 +49,7 @@ jobs:
     # A copy of the platform's guard (scripts/check-log-data.go names the
     # original): a log attribute whose key names credentials, personal data or
     # customer content needs a log-data:approved annotation.
-    name: Log Data Privacy (OGA-1036)
+    name: Log Data Privacy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

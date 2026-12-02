@@ -14,7 +14,7 @@ import (
 )
 
 // Point is one time-series measurement a connector emits (Tier-C). It mirrors
-// the platform's internal/timeseries.Point shape MINUS tenant_id: the serving
+// the platform's time-series point shape MINUS tenant_id: the serving
 // tenant is stamped by the platform timeseries intake from the connector's
 // authenticated credential, never from the payload.
 type Point struct {
@@ -119,7 +119,7 @@ func (s *httpTimeseriesSink) EmitPoints(ctx context.Context, points []Point) err
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		// At most redact.MaxQuotedBody bytes quoted (OGA-1036).
+		// At most redact.MaxQuotedBody bytes quoted.
 		return fmt.Errorf("timeseries sink: intake HTTP %d: %s", resp.StatusCode, redact.ErrorBody(b))
 	}
 	return nil

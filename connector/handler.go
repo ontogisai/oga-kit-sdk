@@ -22,7 +22,7 @@ type SourceConnector interface {
 	// /livez and /healthz) has already started listening and Bindings() has
 	// been read.
 	//
-	// Returning an error no longer aborts the process (OGA-874) — it marks the
+	// Returning an error no longer aborts the process — it marks the
 	// connector's initial health state as degraded, and the HTTP server keeps
 	// serving (webhook routes stay registered, poll loops still start)
 	// regardless. A connector that returns an error here MUST ensure its
@@ -127,7 +127,7 @@ type PayloadValidator interface {
 // external system, bypassing any cache/throttle, and returns the resulting
 // per-binding Health map.
 //
-// Optional (OGA-874): a connector that does not implement this is probed via
+// Optional: a connector that does not implement this is probed via
 // a plain Health(ctx) call instead by the server's
 // POST /connector/test-connection handler — best-effort, since the SDK
 // cannot force a cache bypass it was never told how to perform. Symmetric

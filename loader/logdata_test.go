@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// OGA-1036: the source is a presigned GET URL. A transport failure used to come
+// The source is a presigned GET URL. A transport failure used to come
 // back as `fetch remote source: Get "<full presigned URL>": …`, which the server
-// writes into its 502 body; the platform logs that body and Temporal records it.
+// writes into its 502 body; the platform logs and records that body.
 func TestMaterializeRemoteSource_TransportErrorOmitsPresignedQuery(t *testing.T) {
 	req := &LoadRequest{SourceURI: "http://127.0.0.1:1/kits/_data-import/t1/src.json?X-Amz-Credential=AKIAEXAMPLE&X-Amz-Signature=deadbeef"}
 	cleanup, err := materializeRemoteSource(context.Background(), req)

@@ -1,5 +1,5 @@
-// Package sidecarenv names the environment variables the platform's Sidecar
-// Manager sets on every kit sidecar: agents, MCP tool servers, loaders and
+// Package sidecarenv names the environment variables the platform sets
+// on every kit sidecar: agents, MCP tool servers, loaders and
 // source connectors. They are a contract between the platform and the SDK, so
 // each is spelled once, here, and every SDK package reads it by this name.
 //

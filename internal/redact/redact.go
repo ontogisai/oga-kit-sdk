@@ -2,8 +2,8 @@
 // put into an error or a log line.
 //
 // Every kit sidecar runs this SDK, and its errors travel: into the sidecar's
-// logs, into HTTP error responses the platform logs, and into Temporal history
-// the operator console shows. Two things must never ride along (OGA-1036):
+// logs, into HTTP error responses the platform logs, and into the job history
+// the operator console shows. Two things must never ride along:
 //
 //   - a presigned URL's query string, which IS the credential
 //     (X-Amz-Signature, X-Amz-Credential, X-Amz-Security-Token);
@@ -74,14 +74,14 @@ var (
 )
 
 // MaxQuotedBody is the most of an upstream body an error quotes, in bytes: the
-// platform's ceiling for a body quoted in an error (OGA-1036). ErrorBody and
+// platform's ceiling for a body quoted in an error. ErrorBody and
 // ErrorBodyMax never quote more.
 const MaxQuotedBody = 512
 
 // ErrorBody summarizes an upstream error body for an error message, quoting at
 // most MaxQuotedBody bytes of it.
 //
-// An S3-style XML error (AWS, MinIO) is reduced to its <Code> and <RequestId>:
+// An S3-style XML error (AWS S3 and compatible stores) is reduced to its <Code> and <RequestId>:
 // the rest of such a body can carry the canonical request, the provided
 // signature, the security token and the object key. Anything else is trimmed
 // and capped on a rune boundary.

@@ -1,4 +1,4 @@
-// Package agent — tool pattern resolution (OGA-419).
+// Package agent — tool pattern resolution.
 //
 // Domain kits may declare capability tools using glob patterns (e.g. "kg_*",
 // "*_search") to avoid enumerating every dynamically-registered tool by hand.

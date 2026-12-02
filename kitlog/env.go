@@ -20,7 +20,7 @@ var (
 var lazyDefault = sync.OnceValue(FromEnv)
 
 // Init is the one-line front door — the required setup path for a kit sidecar.
-// It reads the Sidecar-Manager-injected environment, builds the standardized
+// It reads the environment the platform sets on the sidecar, builds the standardized
 // JSON-to-stdout logger seeded with the common identity fields, installs it as
 // slog.Default(), stores it as the kitlog base (returned by Default()), and
 // returns it. Calling it purely for its side effect is enough; the return value
@@ -67,7 +67,7 @@ func Default() *slog.Logger {
 // FromEnv builds the standard kit sidecar logger: New(...) with the level and
 // format taken from the environment, seeded with the common identity fields
 // (tenant_id, kit_id, component, registration_id) derived from the
-// Sidecar-Manager-injected environment. A field whose source env var is unset
+// environment the platform sets on the sidecar. A field whose source env var is unset
 // is OMITTED — never logged as an empty string, never fabricated.
 //
 // FromEnv is the "build but do NOT install as default" variant: it returns the

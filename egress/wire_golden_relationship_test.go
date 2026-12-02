@@ -6,11 +6,10 @@ import (
 	"testing"
 )
 
-// Cross-repo wire drift guard for the RELATIONSHIPS lane, SDK side (OGA-875).
+// Cross-repo wire drift guard for the RELATIONSHIPS lane, SDK side.
 //
 // This literal is BYTE-IDENTICAL to the platform's
-// internal/egress/wire_golden_relationship_test.go
-// (platformRelationshipSyncRequestJSON). The two repos declare
+// own copy (platformRelationshipSyncRequestJSON). The two repos declare
 // RelationshipSyncRequest / Relationship / RelationshipEndpoint independently,
 // and a component decodes exactly these bytes — so a renamed JSON tag or a
 // reordered field on either side must fail on that side, naming the bytes it
@@ -173,7 +172,7 @@ func TestRelationshipSyncRequest_DecodesTheSharedWire(t *testing.T) {
 		t.Errorf("edge-2 own correlation = %+v, want nil (the create case)", edge2.Correlation)
 	}
 	// type_ancestry: present and leaf first where the ontology defines the class,
-	// absent (nil, never a one-element guess) where it does not (OGA-1252).
+	// absent (nil, never a one-element guess) where it does not.
 	want := []string{"ex:Pump", "ex:Rotating_Equipment", "Equipment"}
 	if got := edge1.Source.TypeAncestry; !slices.Equal(got, want) {
 		t.Errorf("edge-1 source type_ancestry = %v, want %v", got, want)
@@ -185,7 +184,7 @@ func TestRelationshipSyncRequest_DecodesTheSharedWire(t *testing.T) {
 
 // An endpoint whose class the ontology does not define must marshal WITHOUT the
 // type_ancestry key: absence is the one wire representation of "no ancestry",
-// so neither a nil nor an empty chain may serialize as [] or null (OGA-1252).
+// so neither a nil nor an empty chain may serialize as [] or null.
 func TestRelationshipEndpoint_AbsentTypeAncestryIsOmitted(t *testing.T) {
 	for _, ancestry := range [][]string{nil, {}} {
 		raw, err := json.Marshal(RelationshipEndpoint{EntityID: "a", EntityType: "X", TypeAncestry: ancestry})

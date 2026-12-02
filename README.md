@@ -18,7 +18,7 @@ Domain-agnostic SDK for ONTOGIS AI Platform kit development.
 - **Workload-token authentication** (`auth/`): the sidecar's platform token, minted from the bootstrap identity the platform gives it and renewed in memory (see [Authenticating to the platform](#authenticating-to-the-platform))
 - **Testing utilities** (mock MCP server, mock loader sidecar, fake commit client)
 
-Zero dependencies on `oga-platform`. Kit developers depend only on this module.
+Kit developers depend only on this module, which imports no platform code.
 
 ## Installation
 
@@ -32,8 +32,7 @@ A kit sidecar authenticates to the Platform Gateway with a **workload token** th
 bootstrap identity the platform gives the sidecar. The kit never handles a credential itself: it calls
 the entry point for its role ([below](#which-entry-point-by-role)) and treats an error from it as fatal.
 
-1. **The platform provisions the identity.** When it deploys the sidecar, the platform's Sidecar
-   Manager sets:
+1. **The platform provisions the identity.** When it deploys the sidecar, the platform sets:
 
    | Variable | Value |
    |---|---|
@@ -41,16 +40,15 @@ the entry point for its role ([below](#which-entry-point-by-role)) and treats an
    | `OGA_TENANT_ID` | The tenant the sidecar serves |
    | `AGENT_REGISTRATION_ID` | The sidecar's identity, `{tenant}.{name}` |
    | `AGENT_BOOTSTRAP_KIND` | `k8s_sa` on Kubernetes, `secret` elsewhere (the Docker runtime) |
-   | `AGENT_SA_TOKEN_PATH` | With `k8s_sa`: the projected ServiceAccount token, `/var/run/secrets/oga/sa-token/token`. The pod runs as its own ServiceAccount; by default the token's audience is `oga-platform-gateway` and it is valid for an hour, and kubelet rotates it. |
+   | `AGENT_SA_TOKEN_PATH` | With `k8s_sa`: the projected ServiceAccount token, `/var/run/secrets/oga/sa-token/token`. Kubernetes rotates it; the SDK re-reads it on every renewal. |
    | `AGENT_BOOTSTRAP_SECRET` | With `secret`: the sidecar's bootstrap secret |
 
 2. **The SDK mints a workload token:** `POST {PLATFORM_GATEWAY_URL}/auth/token/issue` with
    `bootstrap_kind` and `agent_registration_id` in a JSON body. A `k8s_sa` token travels in the body
    as `bootstrap_token`; a `secret` travels in `Authorization: Bearer`, never in the body. The gateway
-   checks that the identity belongs to the requested registration id (a Kubernetes TokenReview of the
-   ServiceAccount token, or a constant-time comparison with the stored secret) and answers
-   `{"token": "...", "expires_at": "..."}`: a signed JWT whose `scope` claim carries the grant of the
-   sidecar's kind. By default its audience is `oga-platform-gateway` and it is valid for 12 hours.
+   checks that the identity belongs to the requested registration id and answers
+   `{"token": "...", "expires_at": "..."}`. Treat the token as opaque: the SDK schedules renewal from
+   `expires_at`, and by default a token is valid for 12 hours.
 
 3. **The token lives in memory only.** At 50% of its lifetime (about 6 hours by default) the SDK mints again,
    re-reading the bootstrap identity each time, so a rotated ServiceAccount token is picked up. Each
@@ -134,8 +132,8 @@ Loader sidecars run as containers inside a kit's tar.gz bundle. The platform cal
 
 | Kind | When invoked | Produces |
 |------|-------------|----------|
-| `ontology` | At kit install time, by the `domain-kit-installer` Temporal worker | Entity / relationship type definitions persisted via the platform's ontology activator |
-| `data` | At `oga-admin import` time, by `DataImportWorkflow` | Vertices and edges persisted via the platform's batched ingest |
+| `ontology` | When the kit is installed or upgraded, and when an operator refreshes the kit's ontology | Entity and relationship type definitions |
+| `data` | When an operator imports data | Entities (vertices) and relationships (edges) |
 
 The HTTP contract is identical for both kinds — the same `LoaderHandler` interface, the same `POST /load` and `GET /jobs/{id}` endpoints. The kind only changes **when** the platform calls the loader and **what kind of work** the kit author is expected to do inside the handler.
 
@@ -143,11 +141,11 @@ When the field is missing from a kit manifest, the platform defaults to `data`. 
 
 ## How records reach the platform
 
-Loaders never write to ArcadeDB directly. Records flow through a streaming `transfer.Writer` that handles upload + commit:
+Loaders never write to the knowledge graph directly. Records flow through a streaming `transfer.Writer` that handles upload + commit:
 
 ```
-Loader sidecar                         Platform gateway              Storage (MinIO/S3)
-─────────────────                      ────────────────              ──────────────────
+Loader sidecar                         Platform gateway              Object storage
+─────────────────                      ────────────────              ──────────────
 WriteVertex/WriteEntityType/...   →    (in memory ≤ 700 KiB, else spooled to TMPDIR)
                                        (writer chooses transport)
                   ┌────────────────────────────────────────────────────────────┐
@@ -164,9 +162,9 @@ Close()           │   loader.prepare_upload  ────►  (issues presigne
 Returns:  receipt (job_id, content_hash, mode)
 ```
 
-`transfer.HTTPCommitClient` sends each operation to the Platform Gateway as `POST /loader/v1/{prepare_upload|complete|status}`, with the operation's arguments as the JSON body and the sidecar's workload token as the bearer. A 2xx body is the result; any status of 400 or more is returned as a `*transfer.HTTPError` carrying the body as the platform answered: the loader endpoint's structured error payload when the operation ran, or the gateway's own refusal (unauthorized, `tool_not_allowed`, a rate limit, an open circuit) when it did not. The body is read up to 64 KiB, and the error's text quotes at most 512 bytes of it, so log the error rather than its `Body` field. Releases before v0.102.0-beta sent the operations as tool calls to `/mcp/tools/call`; the gateway still accepts that shape from older images for a transition period. A gateway that predates the loader route answers v0.102.0-beta and later with 404, so roll the platform out before images built on this release.
+`transfer.HTTPCommitClient` sends each operation to the Platform Gateway as `POST /loader/v1/{prepare_upload|complete|status}`, with the operation's arguments as the JSON body and the sidecar's workload token as the bearer. A 2xx body is the result; any status of 400 or more is returned as a `*transfer.HTTPError` carrying the body as the platform answered: the loader endpoint's structured error payload when the operation ran, or the gateway's own refusal (unauthorized, `tool_not_allowed`, rate-limited, temporarily unavailable) when it did not. The body is read up to 64 KiB, and the error's text quotes at most 512 bytes of it, so log the error rather than its `Body` field. Releases before v0.102.0-beta sent the operations as tool calls to `/mcp/tools/call`; the gateway still accepts that shape from older images for a transition period. A gateway that predates the loader route answers v0.102.0-beta and later with 404, so roll the platform out before images built on this release.
 
-The platform owns the job ledger; both ontology and data loads are uniformly async. The kit's caller (the install workflow for ontology, the import workflow for data) polls `loader.status` until terminal.
+The platform tracks each committed artifact as a job. Ontology and data loads are both asynchronous: the platform follows each job through `loader.status` until it ends.
 
 The platform writes each committed artifact on its own, in no order relative to the sidecar's other artifacts. When one artifact must be written before the next is sent, for example the parents the next artifact's edges point at, wait for its job:
 
@@ -188,9 +186,9 @@ if _, err := transfer.WaitForJob(ctx, cc, receipt, transfer.WaitOptions{}); err 
 
 By default an artifact's edges are a **partial batch** — the platform never infers that a relationship ended because your artifact stopped carrying it. That is right for an incremental loader, and wrong for a feed whose export is the system of record for the assets it carries: a relationship you drop would survive in the graph forever.
 
-A feed can instead be licensed to assert: *for every vertex this artifact carries, the edges it carries from that vertex under the governed predicates are the complete set — including the empty set.* The platform then closes a live edge whose source is one of those vertices, whose predicate is governed, and which the artifact does not carry. Closure is soft (`is_deleted` + `tx_to`), so an as-of traversal before the publish still resolves.
+A feed can instead be licensed to assert: *for every vertex this artifact carries, the edges it carries from that vertex under the governed predicates are the complete set — including the empty set.* The platform then closes a live edge whose source is one of those vertices, whose predicate is governed, and which the artifact does not carry. Closure is soft: the edge is ended, not erased, so a query as of a time before the publish still finds it.
 
-**You do not set anything on the writer or in the loader.** The platform holds the assertion itself, keyed on the verified identity of the sidecar that submits, and applies it when that sidecar's artifact arrives. You declare it in the kit manifest, so it works with any image built on this SDK:
+**You do not set anything on the writer or in the loader.** The platform holds the assertion itself, for the sidecar that submits (identified by its workload token), and applies it when that sidecar's artifact arrives. You declare it in the kit manifest, so it works with any image built on this SDK:
 
 ```yaml
 spec:
@@ -207,14 +205,14 @@ spec:
 ```
 
 - **A connector** declares `edge_completeness`. At install the platform records a standing assertion for it, so every artifact the connector publishes asserts. A connector that ever publishes a partial artifact must not declare it.
-- **A loader** declares only its vocabulary. Whether a given import is complete is the operator's call, made per run (the console's full-snapshot checkbox, `--full-snapshot` on `oga-admin import`): the platform records the assertion at submit and applies it to what the loader commits during that import. The same loader serves a complete export one day and a partial top-up the next.
+- **A loader** declares only its vocabulary. Whether a given import is complete is the operator's call, made per run (the import's full-snapshot option): the platform records the assertion at submit and applies it to what the loader commits during that import. The same loader serves a complete export one day and a partial top-up the next.
 
-The governed-predicates file is a JSON array (`["feeds", "hasLocation", "hasPoint"]`) or an object with a `predicates` key. It bounds the assertion and is **required**: a source routinely also carries edges written by another feed, the MCP tools, or the platform itself, and those are only left alone because they are not in your vocabulary. A loader whose list is empty or missing has `--full-snapshot` refused at submit. A connector whose declaration is unusable (an unknown mode, no file, an empty list) gets no record and a WARN at install, so it closes nothing.
+The governed-predicates file is a JSON array (`["feeds", "hasLocation", "hasPoint"]`) or an object with a `predicates` key. It bounds the assertion and is **required**: a source routinely also carries edges written by another feed, the MCP tools, or the platform itself, and those are only left alone because they are not in your vocabulary. A loader whose list is empty or missing has a full-snapshot import refused at submit. A connector whose declaration is unusable (an unknown mode, no file, an empty list) gets no record and a WARN at install, so it closes nothing.
 
 - **Generate the file, do not hand-write it.** Build it from whatever already defines your feed's vocabulary and add a CI check that regenerates and diffs it. A predicate you emit but do not list is silently ungoverned — its stale edges are never closed, and the platform reports it as predicate drift. A predicate you list but no longer emit is worse: the platform will close its edges.
-- **An operator can narrow the list for one run, never widen it.** `--governed-predicates` refuses a predicate the loader does not declare.
+- **An operator can narrow the list for one run, never widen it.** A run's list that names a predicate the loader does not declare is refused.
 
-**Removing what the source deleted.** A connector whose source deletes records without saying so can also declare `remove_unlinked_records: true` in its `edge_completeness` block. When one of its artifacts leaves a record it wrote with no live edge, and the artifact neither carries nor names that record, the platform removes it, as softly as a source-asserted removal; carrying it again revives it. The volume guard counts these removals with the closures, and the tenant's removal kill switch stops them. Leave it off for a source that marks removals explicitly (`transfer.LifecycleRemoved`): for that source a missing record is an export defect, not a deletion.
+**Removing what the source deleted.** A connector whose source deletes records without saying so can also declare `remove_unlinked_records: true` in its `edge_completeness` block. When one of its artifacts leaves a record it wrote with no live edge, and the artifact neither carries nor names that record, the platform removes it, as softly as a source-asserted removal; carrying it again revives it. The volume guard counts these removals with the closures, and the tenant's switch for removals stops them. Leave it off for a source that marks removals explicitly (`transfer.LifecycleRemoved`): for that source a missing record is an export defect, not a deletion.
 
 ⚠ **Two obligations the platform cannot verify.**
 
@@ -389,13 +387,13 @@ func (l *myOntologyLoader) Load(ctx context.Context, lc *loader.LoadContext) (*l
 }
 ```
 
-The registrar leaves the underlying writer open — the SDK closes it once at request end, and the platform-side dispatcher does atomic DDL + EntityTypeDef + activation.
+The registrar leaves the underlying writer open — the SDK closes it once at request end, and the platform registers and activates the types as one batch.
 
 ## Tenant boundary
 
-Loaders never trust `tenant_id` from a request body. The platform's gateway sets the `X-Tenant-ID` header authoritatively when starting the loader sidecar; the SDK's HTTP server reads it from the header on every `POST /load`, validates any body claim matches, and overwrites `LoadRequest.TenantID` with the header value before invoking the kit handler.
+Loaders never trust `tenant_id` from a request body. The platform sets the `X-Tenant-ID` header authoritatively on its calls to the loader sidecar; the SDK's HTTP server reads it from the header on every `POST /load`, validates any body claim matches, and overwrites `LoadRequest.TenantID` with the header value before invoking the kit handler.
 
-Agents (from release 1.9.0) answer an A2A message only when `X-Tenant-ID` is the agent's own tenant, `OGA_TENANT_ID`. Any other message, including one with no header, gets HTTP 403 with JSON-RPC error `-32001` and never reaches the runtime; an agent started without `OGA_TENANT_ID` refuses every message. The platform's callers all set the header (the agent's gateway route from the caller's token, Frontier, the event router, the Platform Gateway), so a kit test that posts to its agent directly must set it too. The agent card and the probes need no header.
+Agents (from release 1.9.0) answer an A2A message only when `X-Tenant-ID` is the agent's own tenant, `OGA_TENANT_ID`. Any other message, including one with no header, gets HTTP 403 with JSON-RPC error `-32001` and never reaches the runtime; an agent started without `OGA_TENANT_ID` refuses every message. Every platform caller sets the header, so a kit test that posts to its agent directly must set it too. The agent card and the probes need no header.
 
 ## Memory ceiling guidance
 
@@ -453,7 +451,7 @@ source_connectors:
     ontology_cleanup: remove_empty_omitted   # absent = off
 ```
 
-A platform maintenance job then proposes removing an entity type that the connector's source owns, that is absent from the source's last confirmed snapshot, and that no live entity, no remaining type and no active policy uses. The proposal is a Change Request on the source's stream, gated and applied like a snapshot, and it never removes or changes a record. `remove_empty_omitted` is the only accepted value; `manifest.Validate` refuses any other.
+The platform then periodically proposes removing an entity type that the connector's source owns, that is absent from the source's last confirmed snapshot, and that no live entity, no remaining type and no active policy uses. The proposal is an ontology change request, reviewed and applied like a snapshot's changes, and it never removes or changes a record. `remove_empty_omitted` is the only accepted value; `manifest.Validate` refuses any other.
 
 Off by default, so a class missing from a snapshot is kept. Declare it for a connector whose classes follow a tree the customer edits (a category renamed or deleted at the source), not for a catalogue whose exports may be partial. A platform release that knows the field is required first: an older platform refuses it as an unknown key.
 
@@ -509,7 +507,7 @@ cfg := &connector.Config{
 | Response | after the handler, reflecting its outcome | `202` **before** the handler runs |
 | Handler error | becomes a 5xx → the provider retries | can only be logged |
 | Full queue | n/a | `429` (never a silent drop) |
-| Use when | the work fits comfortably in the request | a download / large parse risks the ingress proxy's 30s read timeout |
+| Use when | the work fits comfortably in the request | a download or large parse risks the webhook ingress's 30 s timeout |
 
 **⚠️ Async moves retry ownership to your connector.** Once `202` is sent the provider considers the delivery accepted, so a later failure is unreportable. Choose async only if your connector is either safe to lose a delivery — a full-snapshot connector is, because the next trigger re-reads everything and repairs the gap — or owns its own retry and dedupe. Your handler must also tolerate running *after* the response was written, so do not capture anything request-scoped.
 
@@ -593,12 +591,12 @@ Set the allowlist whenever a fetch target arrives in a webhook body: even a vali
 
 **Pick the cap for your own downstream, not from this example.** 300 MB suits a connector that emits over the transfer wire. A connector that PUTs its artifact back to the platform's ontology-snapshot intake must stay at or below that intake's own 64 MiB body cap — which is what `DefaultMaxBytes` is — or a clear, immediate size rejection becomes a 413 that only arrives after a full download has succeeded.
 
-**The artifact is spooled to a temp file, not held in memory**. `Result` owns an open descriptor and a file on disk, so the caller **must** `Close` it — a leak per failed cycle is its own outage at these sizes. Measured on a 300 MB artifact: 317 KiB of total allocation streaming, against 616 MiB for the byte-slice version it replaced.
+**The artifact is spooled to a temp file, not held in memory**. `Result` owns an open descriptor and a file on disk, so the caller **must** `Close` it — a leak per failed cycle is its own outage at these sizes. Memory use stays flat whatever the artifact's size.
 
 Three things follow from that:
 
 - **`res.Hash` is free.** The transfer is the one unavoidable pass over the bytes, so the SHA-256 is computed during it. Nothing needs a second read to gate on content or to check a publisher's checksum.
-- **`WithTempDir` matters when `/tmp` is RAM-backed.** Spooling to a tmpfs moves the artifact off the Go heap but *not* out of the container's memory allowance — measured on Docker 29.4.0, a 300 MB write to a tmpfs `/tmp` in a 512 MiB container took `memory.current` from 2.9 MB to 317 MB. Under the ONTOGIS Kubernetes runtime `/tmp` is an `emptyDir` on node disk, so the default is correct there; under the Docker runtime it is tmpfs, so either size the cap against the memory limit or point `WithTempDir` at a disk-backed mount.
+- **`WithTempDir` matters when `/tmp` is RAM-backed.** Spooling to a tmpfs moves the artifact off the Go heap but *not* out of the container's memory allowance: a 300 MB artifact on a tmpfs `/tmp` counts about 300 MB against the container's memory limit. When the platform runs sidecars on Kubernetes, `/tmp` is an `emptyDir` on node disk, so the default is correct there; on the platform's Docker runtime it is tmpfs, so either size the cap against the memory limit or point `WithTempDir` at a disk-backed mount.
 - **Sweep once at startup.** `Close` is the only thing that removes a spool and `SIGKILL` runs no defers, so a component killed mid-download leaves the partial artifact behind. Under Kubernetes an `emptyDir` survives *container* restarts, so a crash-looping component accumulates one per crash:
 
   ```go
@@ -655,11 +653,9 @@ func main() {
     }
 
     deps, err := agent.ConnectRuntimeDeps(ctx, &agent.RuntimeDepsConfig{
-        GatewayURL:       envOr("PLATFORM_GATEWAY_URL", "http://localhost:8050"),
-        EventStreamURL:   envOr("EVENT_STREAM_URL", "nats://localhost:4222"),
-        EventStreamCreds: envOr("EVENT_STREAM_CREDENTIALS_PATH", "/run/oga/agents/creds"),
-        AgentID:          profile.AgentID,
-        TenantID:         envOr("OGA_TENANT_ID", ""),
+        GatewayURL: os.Getenv("PLATFORM_GATEWAY_URL"),
+        AgentID:    profile.AgentID,
+        TenantID:   os.Getenv("OGA_TENANT_ID"),
     })
     if err != nil {
         // Includes a failed first workload-token mint: do not serve.
@@ -695,7 +691,7 @@ per `result_mapping`.
 
 ```yaml
 proactive_reasoning:
-  routing: { target_roles: [fm_operator] }   # required when actions are declared
+  routing: { target_roles: [site_operator] }   # required when actions are declared
   actions:
     - name: log_observation
       description: Record an advisory observation for the operator
@@ -727,9 +723,9 @@ proactive_reasoning:
           relationships:
             - { source: event.entity_id, edge_type: AFFECTS, direction: outgoing }
           integration:                         # OPTIONAL — also create the WO in the external system
-            system: contract_wo_mgmt
-            tool: fm_create_work_order
-            result_mapping:                    # <ExternalSystemRecord column>: <tool-result field>
+            system: work_order_system
+            tool: wo_create_work_order
+            result_mapping:                    # <ExternalSystemRecord field>: <tool-result field>
               external_record_id: wo_number    # REQUIRED when integration is present
               status: wo_status                # optional
 ```
@@ -786,7 +782,7 @@ declares, and refuses any other tool with `403 tool_not_allowed` (reason `not_in
 discovery lists only those tools.
 
 - **An agent** is granted the union of its `AgentProfile`'s `spec.capabilities[].tools`. A name is a
-  platform tool (`kg_*`) or a Tier-3 tool your kit defines. List every tool the agent calls,
+  platform tool (`kg_*`) or a tool your kit defines. List every tool the agent calls,
   grounding-strategy steps included.
 - **An MCP server** is granted the union of its tools' `composition_reference`, rendered from each
   `mcptools.Tool.Composition`. Only platform tools may be named there.
@@ -810,8 +806,8 @@ why your handler tests catch it. It is not the security boundary (the gateway is
 outside a tool handler (agents, loaders) are not checked by the SDK.
 
 A kit upgrade that removes a tool from a declaration takes effect on the sidecar's next call,
-without a restart. Needs a platform release with OGA-1121; an older platform grants agents and
-MCP servers nothing.
+without a restart. This needs a platform release that grants tools by declaration; an older
+platform grants agents and MCP servers nothing.
 
 ## Test with mocks
 
@@ -841,7 +837,7 @@ factory := func(_ context.Context, _ transfer.LoadKind, _ *loader.LoadRequest) (
 }
 ```
 
-## Locale keys (BCP-47, OGA-51)
+## Locale keys (BCP-47)
 
 Every locale-keyed map a kit emits — `KitMetadata.DisplayName`,
 `KitMetadata.Description`, `EntityTypeDef.DisplayName`,
@@ -925,6 +921,13 @@ metadata:
 | `loader/` | HTTP loader-sidecar contract: `LoaderHandler`, `StreamingLoaderHandler`, `Client`, `ListenAndServe` |
 | `manifest/` | `KitManifest` types, `Parse`, `Validate` |
 | `agent/` | `AgentRuntime` interface, `DefaultRuntime`, `ListenAndServe` |
+| `agent/streampipeline` | The streaming reasoning loop domain agents run on, with the clarification and confirm-before-write turns |
+| `connector/` | Source-connector contract: `ListenAndServe`, poll and webhook bindings, sync now, the time-series sink |
+| `egress/` | Egress-sync contract: push entities to an external system of record, report its record id, withdraw records |
+| `outcomereport/` | Receiving side of the platform's sync-outcome report, for a sidecar that declares `receives_outcome_report: true` |
+| `mcptools/` | Runtime for a kit's MCP tool server sidecar, `RenderToolsManifest` |
+| `fetch/` | Guarded download of an artifact a customer system published (HTTPS only, size cap, host allowlist) |
+| `kitlog/` | Structured JSON logging for kit sidecars |
 | `gateway/` | `PlatformGatewayClient` (MCP, LLM, workflows, inter-agent, registry) |
 | `auth/` | `TokenManager` (workload token from the bootstrap identity), `WorkloadTokenProviderFromEnv`, `CredentialWatcher` |
 | `sidecarenv/` | Names of the environment variables the platform sets on every sidecar (`OGA_TENANT_ID`, `AGENT_REGISTRATION_ID`, `PLATFORM_GATEWAY_URL`, the bootstrap identity, ...) |
@@ -933,8 +936,8 @@ metadata:
 
 ## Design Principles
 
-1. **Zero platform dependencies** — this module never imports `oga-platform`
-2. **Domain-agnostic** — no Brick, FHIR, or military-specific types
+1. **Zero platform dependencies** — this module imports no platform code
+2. **Domain-agnostic** — no domain vocabulary types; each kit brings its own
 3. **Interface-first** — consumers depend on interfaces, platform provides implementations
 4. **Testable** — fake clients and mock writers for all wire surfaces
 5. **Tenant boundary by construction** — `X-Tenant-ID` flows through gateway auth, never from body claims

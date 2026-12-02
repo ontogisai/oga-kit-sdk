@@ -101,8 +101,8 @@ func newAgentMux(runtime AgentRuntime, tenantID string) *http.ServeMux {
 }
 
 // HeaderTenantID carries the caller's tenant. Every platform caller of an agent
-// sets it: agentgateway from the verified token, Frontier and the event router
-// for the tenant they dispatch for, the Platform Gateway from the calling
+// sets it: the agent route from the caller's verified token, the platform's
+// own agents and events for the tenant they serve, the Platform Gateway from the calling
 // sidecar's workload token.
 const HeaderTenantID = "X-Tenant-ID"
 
@@ -114,7 +114,7 @@ const jsonRPCErrTenant = -32001
 // more than one value, or is not the agent's tenant. A kit agent serves one
 // tenant and acts with that tenant's workload token, so a message for any
 // other tenant would be answered from the wrong tenant's data. The gateway
-// route already admits only the agent's tenant (OGA-1259); this is the second
+// route already admits only the agent's tenant; this is the second
 // check, for any path that reaches the agent without that route. An agent
 // without a tenant refuses every message.
 func requireAgentTenant(tenantID string, next http.HandlerFunc) http.HandlerFunc {
@@ -164,8 +164,8 @@ func messageHandlerFunc(runtime AgentRuntime) http.HandlerFunc {
 			return
 		}
 
-		// Header fallbacks (OGA-446): an A2A gateway MAY strip params.metadata
-		// on proxy (OGA-276). When the resume token is absent from the body but
+		// Header fallbacks: an A2A gateway MAY strip params.metadata
+		// on proxy. When the resume token is absent from the body but
 		// present as a header, fold it into the message metadata so the reactive
 		// resume survives a stripping proxy. No-op when the body already carries it.
 		applyHeaderFallbacks(r, &msg)
@@ -205,7 +205,7 @@ func messageHandlerFunc(runtime AgentRuntime) http.HandlerFunc {
 // httpStreamWriter serializes typed StreamEvents to SSE wire format. The
 // event-type SSE field carries the EventType string ("task/reasoning" etc.);
 // the data SSE field carries the entire JSON-marshalled StreamEvent envelope
-// so consumers (the platform's Frontier HTTPStreamingInvoker) can deserialize
+// so consumers (the platform's Frontier agent) can deserialize
 // directly into a typed *StreamEvent without lossy coercion.
 type httpStreamWriter struct {
 	w       http.ResponseWriter
@@ -280,11 +280,11 @@ func writeJSONRPCErrorStatus(w http.ResponseWriter, id json.RawMessage, status, 
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
-// A2A metadata keys + their gateway-strip header fallbacks (OGA-446). The
+// A2A metadata keys + their gateway-strip header fallbacks. The
 // metadata key is the contract the reactive handler reads
 // (streampipeline references MetadataKeyPendingActionContext); the header is set
-// by a caller (the platform Frontier) alongside params.metadata so a proxy that
-// strips the body metadata (OGA-276) does not silently break reactive resume.
+// by a caller (the platform's Frontier agent) alongside params.metadata so a proxy that
+// strips the body metadata does not silently break reactive resume.
 const (
 	MetadataKeyPendingActionContext = "pending_action_context"
 	HeaderPendingActionContext      = "X-Pending-Action-Context"
@@ -292,7 +292,7 @@ const (
 
 // applyHeaderFallbacks folds header-carried context into the inbound message
 // metadata when the body did not carry it. Body metadata always wins (a present
-// key is never overwritten). Currently handles the OGA-446 resume token.
+// key is never overwritten). Currently handles the resume token.
 func applyHeaderFallbacks(r *http.Request, msg *A2AMessage) {
 	if r == nil || msg == nil || msg.Params == nil || msg.Params.Message == nil {
 		return

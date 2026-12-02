@@ -46,7 +46,7 @@ func toolErrorBody(t *testing.T, message string) []byte {
 }
 
 // A structured error longer than the 512 bytes the error text quotes still
-// reaches the caller as a ToolError (OGA-1136). Before, CallTool parsed the
+// reaches the caller as a ToolError. Before, CallTool parsed the
 // capped text and returned a plain error.
 func TestCallTool_LongStructuredErrorIsAToolError(t *testing.T) {
 	message := "kit tool fm_raise_incident reported an error: " + strings.Repeat("x", 4<<10)
@@ -89,7 +89,7 @@ func TestCallTool_ShortStructuredErrorUnchanged(t *testing.T) {
 	if !ok {
 		t.Fatalf("CallTool error = %v (%T), want a *ToolError", err, err)
 	}
-	// The text form the client produced before OGA-1136, parsed the old way.
+	// The text form the client produced in earlier releases, parsed the old way.
 	want := ParseToolError(fmt.Errorf("gateway error %d: %s", http.StatusFailedDependency, body))
 	if want == nil {
 		t.Fatal("the text form did not parse")

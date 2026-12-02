@@ -17,7 +17,7 @@ import (
 // HTTPCommitClient is the production CommitClient and StatusClient. It calls
 // the Platform Gateway's loader endpoint for prepare_upload, complete and
 // status (POST {gateway}/loader/v1/{op}, the call's arguments as the body),
-// and PUTs directly to MinIO/S3 for the presigned-upload step.
+// and PUTs directly to object storage for the presigned-upload step.
 //
 // Before v0.102.0-beta the client sent the operations as MCP tool calls
 // ({"tool":"loader.complete","params":{...}} to /mcp/tools/call). The
@@ -120,7 +120,7 @@ const (
 )
 
 // maxErrorBodyRead is how much of an error answer is read. An error message
-// quotes at most redact.MaxQuotedBody bytes of it (OGA-1036).
+// quotes at most redact.MaxQuotedBody bytes of it.
 const maxErrorBodyRead = 64 << 10
 
 // PrepareUpload calls loader.prepare_upload, which takes no arguments.
@@ -171,7 +171,7 @@ func (c *HTTPCommitClient) PutBytes(ctx context.Context, uploadURL string, body 
 	defer drainAndClose(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		// Summarized, never quoted: an S3 signature error echoes the canonical
-		// request, security token included (OGA-1036).
+		// request, security token included.
 		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyRead))
 		return fmt.Errorf("presigned PUT failed: HTTP %d: %s",
 			resp.StatusCode, redact.ErrorBodyMax(errBody, 256))
@@ -292,7 +292,7 @@ type HTTPError struct {
 }
 
 // Error quotes at most 512 bytes of the body (an S3-style XML error is
-// reduced to its code), so the error is safe to log (OGA-1036).
+// reduced to its code), so the error is safe to log.
 func (e *HTTPError) Error() string {
 	if e.Body != "" {
 		return fmt.Sprintf("transfer %s: HTTP %d — %s", e.Path, e.StatusCode,

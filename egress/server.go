@@ -30,16 +30,16 @@ import (
 //
 // /livez answers 200 as soon as the process is up and serving — it has no
 // dependency on Connect or Health, and is what the platform's readiness and
-// liveness probes target for this role (OGA-874). /healthz stays the
+// liveness probes target for this role. /healthz stays the
 // external-dependency signal, backed by Component.Health; it is informational
 // to the platform now, never the target of a probe that can kill the
 // container. See the [Component] doc comment for the full contract.
 //
 // NOTE: there is no entity-types introspection path. GET /egress/entity-types
-// was removed (platform half: OGA-855) — its own contract note said
+// was removed — its own contract note said
 // the MANIFEST is authoritative, which is the argument against serving a second,
 // partial description of the same thing. It had no production consumer, and
-// OGA-846's ontology_sync lane made it wrong as well as unused: it reported
+// the ontology_sync lane made it wrong as well as unused: it reported
 // entity types only, so it could not describe a component's catalog anchors. If
 // something needs "what does this component support", read the manifest.
 // There is one path PER RECORD KIND, and that is the whole point rather than a
@@ -91,7 +91,7 @@ type Config struct {
 	MaxRequestBytes int64
 
 	// OutcomeReportReceiver accepts the platform's sync-outcome report for each Day-1
-	// bulk RUN this component performs (OGA-917), served at
+	// bulk RUN this component performs, served at
 	// [outcomereport.Path].
 	//
 	// Set it when the kit's manifest declares receives_outcome_report on this
@@ -116,7 +116,7 @@ type Config struct {
 	IdleTimeout       time.Duration
 	ShutdownTimeout   time.Duration
 
-	// Background Connect retry (OGA-874). When the INITIAL Connect attempt
+	// Background Connect retry. When the INITIAL Connect attempt
 	// fails, the SDK retries it on an exponential backoff until it succeeds or
 	// the context ends, so a component recovers from a transient external
 	// outage without an operator pressing anything and without every kit author
@@ -188,12 +188,11 @@ func (e *ThrottleError) Unwrap() error { return e.Err }
 // cancelled or SIGTERM/SIGINT arrives, then shuts the HTTP server down
 // gracefully.
 //
-// Connect is called AFTER the listener is up (OGA-874). A Connect failure is
+// Connect is called AFTER the listener is up. A Connect failure is
 // logged and left for the component's own Health(ctx) to reflect — it no
 // longer aborts startup. See the [Component] doc comment for the full
 // contract; the rationale (container readiness must never depend on
-// external-system reachability) is recorded in
-// .kiro/specs/sidecar-external-dependency-health/design.md.
+// external-system reachability) is described on the [Component] interface.
 func ListenAndServe(ctx context.Context, cfg *Config, impl Component) error {
 	if cfg == nil {
 		return errors.New("egress.ListenAndServe: nil config")
@@ -291,9 +290,9 @@ type server struct {
 	// connectPending is true from the moment ListenAndServe binds the listener
 	// until the initial Connect attempt has COMPLETED (whether it succeeded or
 	// failed). While it is set, the push lanes answer 503 rather than accepting
-	// a batch (OGA-874).
+	// a batch.
 	//
-	// This exists because binding before Connect (the OGA-874 fix) opened a
+	// This exists because binding before Connect (the fix) opened a
 	// window that could not exist before: the listener is up, so /egress/sync
 	// is reachable, while the component may not yet hold the credentials or
 	// session Connect establishes. Accepting a batch there would produce
@@ -325,8 +324,7 @@ func (s *server) mux() http.Handler {
 	// Registered UNCONDITIONALLY, even with a nil receiver: the shared handler
 	// answers 501 in that case, which the platform reads as "does not receive"
 	// and dead-letters. Registering it only when a receiver is present would
-	// yield 404 instead, which is indistinguishable from a misdeployed sidecar
-	// (OGA-917 D6).
+	// yield 404 instead, which is indistinguishable from a misdeployed sidecar.
 	mux.HandleFunc("POST "+outcomereport.Path, outcomereport.Handler(outcomereport.Config{
 		Receiver:        s.cfg.OutcomeReportReceiver,
 		MaxRequestBytes: s.cfg.MaxRequestBytes,
@@ -676,7 +674,7 @@ func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 // handleLivez answers 200 as soon as the process is up — it has no dependency
 // on Connect or Health(ctx) at all. This is the endpoint the platform's K8s
-// readiness/liveness probes target for this role (OGA-874): a container that
+// readiness/liveness probes target for this role: a container that
 // can answer this is doing its job of being a process, regardless of whether
 // its external dependency is currently reachable.
 func (s *server) handleLivez(w http.ResponseWriter, _ *http.Request) {

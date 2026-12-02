@@ -12,13 +12,12 @@ import (
 // tool's 100-id batch ceiling.
 const maxInvestigationEntities = 5
 
-// InvestigationLLMPlanner is the reactive [Investigate] planner (OGA-378,
-// adapted to the ReAct loop in OGA-419). It guarantees grounding on the
+// InvestigationLLMPlanner is the reactive [Investigate] planner (adapted to the ReAct loop). It guarantees grounding on the
 // proposal's concrete seed entities, then delegates to an inner LLM planner for
 // question-relevant evidence (SOP, history, trends) — the same dynamic planner
 // the reactive chat surface uses.
 //
-// Seed retrieval (OGA-419 follow-up optimization):
+// Seed retrieval:
 //
 //  1. Batched (default): on the FIRST turn it emits ONE deterministic
 //     kg_get_entity call carrying ALL seed ids in entity_ids (the MCP tool
@@ -44,7 +43,7 @@ type InvestigationLLMPlanner struct {
 	entityIDs []string
 	inner     Planner
 	// seedsAlreadyGrounded skips the deterministic seed fetch because the
-	// conversation thread already grounded these entities recently (OGA-419).
+	// conversation thread already grounded these entities recently.
 	seedsAlreadyGrounded bool
 }
 
@@ -77,7 +76,7 @@ func NewInvestigationLLMPlanner(entityIDs []string, inner Planner, opts ...Inves
 // seedsAlreadyGrounded is set it skips the seed fetch entirely and delegates
 // immediately with a "grounded earlier in this thread" note.
 func (p *InvestigationLLMPlanner) Next(ctx context.Context, st *PlanState) (*Decision, error) {
-	// Option 1 (OGA-419): the thread already grounded these seeds recently —
+	// Option 1: the thread already grounded these seeds recently —
 	// skip the fetch and reason over the injected per-agent history.
 	if p.seedsAlreadyGrounded {
 		if p.inner == nil {
@@ -88,7 +87,7 @@ func (p *InvestigationLLMPlanner) Next(ctx context.Context, st *PlanState) (*Dec
 		return p.inner.Next(ctx, &augmented)
 	}
 
-	// Option 2 (OGA-419): batch the seed fetch — one kg_get_entity for ALL
+	// Option 2: batch the seed fetch — one kg_get_entity for ALL
 	// seeds on the first turn (empty history), instead of one per turn.
 	if len(p.entityIDs) > 0 && len(st.History) == 0 {
 		return &Decision{
@@ -136,8 +135,8 @@ func augmentInvestigationQuery(query string, ids []string) string {
 		describeEntities(ids))
 }
 
-// augmentInvestigationQueryGrounded is the planning directive for the skip path
-// (OGA-419): the seeds were grounded earlier in this thread and their details
+// augmentInvestigationQueryGrounded is the planning directive for the skip path:
+// the seeds were grounded earlier in this thread and their details
 // are already in the injected per-agent history, so the LLM should NOT re-fetch
 // them unless it needs current live values.
 func augmentInvestigationQueryGrounded(query string, ids []string) string {

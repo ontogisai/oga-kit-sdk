@@ -215,7 +215,7 @@ func OptBool(v *bool, fallback bool) bool {
 }
 
 // SortEntitiesByID sorts entities by their "id" field in place, for
-// deterministic tool output (required for audit-stable Tier 3 results).
+// deterministic tool output (required for audit-stable kit tool results).
 func SortEntitiesByID(entities []map[string]any) {
 	sort.SliceStable(entities, func(i, j int) bool {
 		return MapString(entities[i], "id") < MapString(entities[j], "id")

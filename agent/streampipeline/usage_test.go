@@ -22,7 +22,7 @@ func findUsage(events []*agent.StreamEvent, role string) *agent.UsagePayload {
 
 // TestPipeline_AssemblyUsage_AggregateEmitted verifies the streaming assembly
 // usage is captured from the final usage-bearing chunk and folded into the
-// per-request aggregate (OGA-420 Gap 2).
+// per-request aggregate.
 func TestPipeline_AssemblyUsage_AggregateEmitted(t *testing.T) {
 	gw := &fakeGateway{
 		streamChunks: []string{"Here is", " the answer."},
@@ -84,7 +84,7 @@ func TestPipeline_Usage_UnavailableStillAggregates(t *testing.T) {
 
 // TestPipeline_AssemblyModelSelection verifies the assembly LLM request carries
 // the independently-configured model / max_tokens / temperature and requests a
-// usage-bearing final chunk (OGA-420 Gap 1 + Gap 2).
+// usage-bearing final chunk.
 func TestPipeline_AssemblyModelSelection(t *testing.T) {
 	temp := 0.9
 	gw := &fakeGateway{streamChunks: []string{"x"}}

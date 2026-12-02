@@ -2,7 +2,7 @@ package connector
 
 import "testing"
 
-// ModeFromStrings behaviour lock (OGA-892 / OGA-891 spec R7.2).
+// ModeFromStrings behaviour lock.
 //
 // This function REPLACES a kit-side implementation (oga-kit-example's
 // ontosync.ingressModeFor), so the point of this table is not that the mapping is

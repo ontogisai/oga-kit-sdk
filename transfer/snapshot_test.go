@@ -9,7 +9,7 @@ import (
 )
 
 // TestOntologySnapshot_JSONContract locks the snake_case wire keys of the
-// snapshot envelope and its reused element types (OGA-636). The platform
+// snapshot envelope and its reused element types. The platform
 // intake decodes this exact shape; a key rename here is a breaking wire change
 // that this test surfaces.
 func TestOntologySnapshot_JSONContract(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 	"github.com/ontogisai/oga-kit-sdk/transfer"
 )
 
-// PayloadValidator (OGA-892 follow-up).
+// PayloadValidator.
 //
 // The gap it closes: in async mode a malformed body was answered 202, because the
 // server ACKs before the handler runs — so from the caller's side a bad request was

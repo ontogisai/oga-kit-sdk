@@ -63,8 +63,8 @@ func materializeRemoteSource(ctx context.Context, req *LoadRequest) (func(), err
 	resp, err := remoteSourceHTTPClient.Do(httpReq)
 	if err != nil {
 		// The source is usually a presigned URL. This error becomes the 502 body
-		// the platform logs and records in Temporal history, so the URL inside
-		// the *url.Error is reduced to its location (OGA-1036).
+		// the platform logs and records in the job history, so the URL inside
+		// the *url.Error is reduced to its location.
 		return noop, fmt.Errorf("fetch remote source: %w", redact.ScrubURLError(err, req.SourceURI))
 	}
 	defer func() { _ = resp.Body.Close() }()

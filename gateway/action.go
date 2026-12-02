@@ -68,7 +68,7 @@ func (c *PlatformGatewayClient) SubmitAction(
 // ActionProposal to /workflow (type=agent-approval) and returns the workflow +
 // proposal IDs. A ProposalID (UUID) and ProposedAt are generated when empty.
 // The gateway enriches the body with TenantID / AgentRegistrationID /
-// CurrentTrustLevel from the authenticated JWT before dispatching to Temporal.
+// CurrentTrustLevel from the authenticated token before starting the action's workflow.
 func (c *PlatformGatewayClient) SubmitActionProposal(
 	ctx context.Context, proposal *ActionProposal,
 ) (*ActionProposalSubmission, error) {

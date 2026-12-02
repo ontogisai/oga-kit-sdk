@@ -223,7 +223,7 @@ func TestHealth(t *testing.T) {
 	}
 }
 
-// --- OGA-874: bind-before-connect, /livez, /connector/test-connection ---
+// --- Bind-before-connect, /livez, /connector/test-connection ---
 
 // A Connect failure must NOT abort ListenAndServe — the HTTP server
 // (including /livez and /healthz) must still come up, so the container is
@@ -345,7 +345,7 @@ func TestTestConnection_FallsBackToHealthWhenNoProber(t *testing.T) {
 	}
 }
 
-// --- OGA-874 follow-up: webhook DELIVERY is gated until the initial Connect
+// --- Webhook DELIVERY is gated until the initial Connect
 // attempt completes; the VALIDATION handshake deliberately is not.
 
 type blockingConnectConnector struct {

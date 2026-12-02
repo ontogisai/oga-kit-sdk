@@ -55,8 +55,8 @@ const (
 	KindOntology LoadKind = "ontology"
 
 	// KindData asks the platform to persist vertices and edges into
-	// the active schema for the tenant. Embedding generation kicks in
-	// via the existing ingestion.resolved.* event subscriber.
+	// the active schema for the tenant. The platform then generates
+	// their embeddings.
 	KindData LoadKind = "data"
 )
 
@@ -155,8 +155,8 @@ type Vertex struct {
 	// existing kits that never set it are unaffected.
 	CorrelationKey *CorrelationKey `json:"correlation_key,omitempty"`
 
-	// Lifecycle is the source's assertion of whether this entity still exists
-	// (OGA-916). When "removed", the platform tombstones the entity and closes
+	// Lifecycle is the source's assertion of whether this entity still exists.
+	// When "removed", the platform tombstones the entity and closes
 	// every edge incident on it in one transaction; when empty or "present" the
 	// record ingests as ordinary content, and re-asserts a previously removed
 	// entity back into existence.
@@ -173,7 +173,7 @@ type Vertex struct {
 }
 
 // Lifecycle is a source's per-record assertion of whether an entity still
-// exists (OGA-916). It follows the same recognised-value alias shape as
+// exists. It follows the same recognised-value alias shape as
 // [Materialization] on the same struct: the empty value is the default, so a
 // kit that never sets it is unaffected.
 //
@@ -233,7 +233,7 @@ type Edge struct {
 
 // Materialization controls whether an ontology type is a real DDL
 // vertex/edge type (physical) or a catalog-only logical type stored
-// under a coarser physical type (hybrid ontology modeling, OGA-584).
+// under a coarser physical type (hybrid ontology modeling).
 // The empty value reads back as physical, so pre-hybrid loaders and
 // typed kits that never set it are unaffected.
 type Materialization = string
@@ -291,7 +291,7 @@ type EntityTypeDef struct {
 	Properties []TypeProperty `json:"properties,omitempty"`
 
 	// Materialization is "physical" (default/empty) or "logical" — the
-	// hybrid ontology modeling flag (OGA-584). A logical type is registered
+	// hybrid ontology modeling flag. A logical type is registered
 	// in the catalog with NO DDL and its instances are stored under
 	// PhysicalType. Empty ⇒ physical, so pre-hybrid loaders are unaffected.
 	Materialization Materialization `json:"materialization,omitempty"`
@@ -313,18 +313,18 @@ type EntityTypeDef struct {
 // mirrors the relationship_types entries a kit declares in its ontology YAML
 // (name, display_name, description, source_type, target_type, cardinality,
 // properties) and carries the same hybrid ontology modeling fields as
-// EntityTypeDef (OGA-584, C7). A physical relationship type is a real DDL
+// EntityTypeDef. A physical relationship type is a real DDL
 // edge type (EXTENDS BaseRelationship); a logical one is a catalog-only
 // predicate mapped onto a coarser physical edge type (e.g. the generic
 // RELATES), with the fine predicate carried in relationship_type data.
 //
-// Two paths register relationship types dynamically (OGA-659):
+// Two paths register relationship types dynamically:
 //
 //   - The transfer writer, via [Writer.WriteRelationshipType], lets a
 //     kind=ontology loader stream edge-type definitions alongside its entity
 //     types + hierarchy — the streaming-loader edge path, symmetric with
 //     WriteEntityType. The platform MERGES them into the active ontology (it
-//     never carries relationship types forward blindly — OGA-564).
+//     never carries relationship types forward blindly).
 //   - The connector [OntologySnapshot] carries the full desired relationship
 //     type set for a Source Connector's gated ontology-refresh.
 //
@@ -342,8 +342,8 @@ type RelationshipTypeDef struct {
 	// ValidateLocaleKeys — same convention as EntityTypeDef.
 	//
 	// The platform stores these per-locale as the relationship type's
-	// localized label (its NameI18n), rendered per-locale at the API boundary
-	// (OGA-659). Unlike EntityTypeDef there is no en-US "display name" scalar
+	// localized label (its NameI18n), rendered per-locale at the API boundary.
+	// Unlike EntityTypeDef there is no en-US "display name" scalar
 	// on the platform edge — an edge has no keyword-search surface that would
 	// consume one — but every locale you set here is preserved.
 	DisplayName map[string]string `json:"display_name,omitempty"`
@@ -351,7 +351,7 @@ type RelationshipTypeDef struct {
 	// Description is a detailed description keyed by full BCP-47 locale tag.
 	// The en-US entry is the canonical input for the relationship type's
 	// embedding text (semantic predicate search); all locales are also
-	// preserved as the platform's DescriptionI18n (OGA-659).
+	// preserved as the platform's DescriptionI18n.
 	Description map[string]string `json:"description,omitempty"`
 
 	// SourceType is the source entity type name, or "*" for any. Mirrors
@@ -371,7 +371,7 @@ type RelationshipTypeDef struct {
 	Properties []TypeProperty `json:"properties,omitempty"`
 
 	// Materialization is "physical" (default/empty) or "logical" — same
-	// semantics as EntityTypeDef.Materialization (OGA-584, C7). Empty ⇒
+	// semantics as EntityTypeDef.Materialization. Empty ⇒
 	// physical.
 	Materialization Materialization `json:"materialization,omitempty"`
 
@@ -395,12 +395,12 @@ type TypeProperty struct {
 
 	// NOTE (KIV): there is deliberately NO allowed-values / enum field here
 	// yet. The platform's ontology model keeps a per-property allowed-values
-	// list (domainkit PropertyDef.Values, YAML `values:`) reserved for a
+	// list (YAML `values:`) reserved for a
 	// planned enum-constraint feature, but it is not yet enforced/persisted
 	// and is NOT part of this wire contract. When enum support lands, add a
 	// `Values []string json:"values,omitempty"` here (and to the ontology
 	// Registrar) so an enum declared through the programmatic loader path can
-	// flow to the platform — until then it cannot. Tracked in OGA-615.
+	// flow to the platform — until then it cannot.
 }
 
 // HierarchyEntry declares a parent-child relationship between two

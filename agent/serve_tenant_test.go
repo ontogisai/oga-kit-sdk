@@ -21,7 +21,7 @@ func (c *countingRuntime) HandleMessage(ctx context.Context, msg *A2AMessage) (*
 	return c.stubRuntime.HandleMessage(ctx, msg)
 }
 
-// TestAgentMux_AnswersOnlyItsOwnTenant (OGA-1259): a kit agent serves one
+// TestAgentMux_AnswersOnlyItsOwnTenant: a kit agent serves one
 // tenant and answers from that tenant's data with that tenant's workload
 // token, so a message that does not name its tenant in X-Tenant-ID is refused
 // before it reaches the runtime, on both message routes. The card and the

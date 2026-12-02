@@ -84,7 +84,7 @@ func TestNewTokenManagerFromEnv_BootstrapFatalWhenSecretMissing(t *testing.T) {
 
 // With no bootstrap identity there is no token manager, and a token file left
 // at the path the removed legacy mode read (AGENT_SERVICE_TOKEN_PATH) is not
-// read: nothing is minted and nothing is loaded (OGA-1134).
+// read: nothing is minted and nothing is loaded.
 func TestNewTokenManagerFromEnv_NoBootstrapNoToken(t *testing.T) {
 	url, issueHits := issueGateway(t)
 	leftover := filepath.Join(t.TempDir(), "service-token")

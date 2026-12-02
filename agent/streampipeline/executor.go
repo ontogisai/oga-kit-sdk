@@ -19,8 +19,8 @@ import (
 // MCP tool server + LLM proxy) both satisfy it. Defined as an interface so tests
 // can supply a fake.
 //
-// InvokeAgentStream backs the reactive `ask_knowledge_agent` delegation
-// (OGA-419). The real gateway client implements it; an adapter that does not
+// InvokeAgentStream backs the reactive `ask_knowledge_agent` delegation.
+// The real gateway client implements it; an adapter that does not
 // delegate (e.g. the KA's own) may return an unsupported error — it is never
 // called unless the agent's palette includes a delegation capability.
 type PlatformAccess interface {
@@ -60,7 +60,7 @@ func executeStep(
 		prior := priorResults[step.DependsOn]
 		if prior.Success && prior.Content != "" {
 			// Dependent-step (<from step N>) resolution — fills ID args from a
-			// prior tool result (OGA-331). This is the SECOND of the two
+			// prior tool result. This is the SECOND of the two
 			// placeholder conventions; the FIRST ({entity_id} event templates)
 			// is already resolved at plan-build time by substitutePlan. See the
 			// two-conventions note in placeholders.go. Concrete values from
@@ -78,7 +78,7 @@ func executeStep(
 	stepCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	// Schema-aware pre-dispatch check (OGA-438): when the discovered tool
+	// Schema-aware pre-dispatch check: when the discovered tool
 	// schema is available, verify the resolved args carry the schema's
 	// top-level required fields and use valid enum values BEFORE spending a
 	// gateway→MCP round-trip on a call the server would reject (OGA-CORE-VAL-1001
@@ -188,7 +188,7 @@ func truncateJSONArray(content string, maxResults int, toolName string) string {
 
 // evaluateCondition checks whether a step should run.
 //
-// For OGA-303 PR1, this supports literal evaluations only:
+// This supports literal evaluations only:
 //   - empty / "true" → run
 //   - "false" → skip (with reason "condition evaluated false")
 //   - anything else → skip with reason "CEL evaluation not yet implemented"
@@ -209,7 +209,7 @@ func evaluateCondition(condition string) (run bool, reason string) {
 }
 
 // validateToolArgs performs a lightweight, false-positive-safe pre-dispatch
-// check of a tool call's resolved arguments against its JSON Schema (OGA-438).
+// check of a tool call's resolved arguments against its JSON Schema.
 // It enforces exactly two things, mirroring what the MCP tool server validates
 // first:
 //

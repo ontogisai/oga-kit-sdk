@@ -1,14 +1,13 @@
 package egress
 
-// Relationship-lane wire types (OGA-875, kg-egress-sync THIRD lane).
+// Relationship-lane wire types (the egress contract's third lane).
 //
 // This lane carries EDGE records — two independently-resolved endpoints — not
 // entity instances or ontology type records. It exists because an owner
 // reference (ParentRefs) is single-valued per declared edge, and a predicate
 // like `feeds` is many_to_many in the kit's own ontology: it cannot be forced
 // through the entity lane's owner-resolution machinery without either lying
-// about cardinality or picking a target arbitrarily. See
-// .kiro/specs/egress-relationship-lane/design.md for the full design.
+// about cardinality or picking a target arbitrarily.
 //
 // Reuses [Mode], [Outcome], [Correlation], [SyncResult] and [SyncResponse] from
 // types.go: those are already record-kind-agnostic (a SyncResult's ID is
@@ -66,7 +65,7 @@ type RelationshipEndpoint struct {
 	// reads the relationship back through when the other endpoint arrives
 	// without a Correlation.
 	//
-	// Mirrors the platform's internal/egress.RelationshipEndpoint.TypeAncestry.
+	// Mirrors the platform's relationship endpoint type_ancestry.
 	TypeAncestry []string `json:"type_ancestry,omitempty"`
 
 	// Correlation is this endpoint's external-system identifier. See the type

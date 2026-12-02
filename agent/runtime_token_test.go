@@ -41,7 +41,7 @@ func issueGateway(t *testing.T) (url string, issueHits *atomic.Int32, lastToolAu
 }
 
 // TestConnectRuntimeDeps_BootstrapMintMode verifies the chassis wiring: with
-// the manager-injected bootstrap identity, the chassis mints the workload token
+// the platform-set bootstrap identity, the chassis mints the workload token
 // from /auth/token/issue and sends it on gateway calls.
 func TestConnectRuntimeDeps_BootstrapMintMode(t *testing.T) {
 	url, issueHits, lastAuth := issueGateway(t)
@@ -93,7 +93,7 @@ func TestConnectRuntimeDeps_BootstrapMintFatal(t *testing.T) {
 // TestConnectRuntimeDeps_NoBootstrapNoToken verifies that with no bootstrap
 // identity the agent mints nothing and sends no Authorization header, which
 // the gateway refuses with 401. A token file left at the path the removed
-// legacy mode read (AGENT_SERVICE_TOKEN_PATH) is not read (OGA-1134).
+// legacy mode read (AGENT_SERVICE_TOKEN_PATH) is not read.
 func TestConnectRuntimeDeps_NoBootstrapNoToken(t *testing.T) {
 	url, issueHits, lastAuth := issueGateway(t)
 	leftover := filepath.Join(t.TempDir(), "service-token")

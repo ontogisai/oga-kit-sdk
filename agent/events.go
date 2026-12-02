@@ -1,14 +1,13 @@
-// Package agent — typed StreamEvent envelope and payload structs (OGA-303).
+// Package agent — typed StreamEvent envelope and payload structs.
 //
 // This file is the single source of truth for the streaming-event wire schema
-// shared between the platform's Frontier (HTTPStreamingInvoker), the Knowledge
-// Agent (in-process via streampipeline), and every kit-supplied domain agent
+// shared between the platform's Frontier agent, the Knowledge
+// Agent (via streampipeline), and every kit-supplied domain agent
 // sidecar (HTTP/SSE via streampipeline).
 //
 // Wire format: SSE event with `event: {Type}\ndata: {JSON-marshalled StreamEvent}\n\n`.
-// The platform's HTTPStreamingInvoker and the kit-side httpStreamWriter (in serve.go)
-// agree on this format. Field names + JSON tags match the platform's pre-OGA-303
-// internal/agent/stream_types.go byte-for-byte so the migration is purely a relocation.
+// The platform's stream reader and the kit-side httpStreamWriter (in serve.go)
+// agree on this format. Field names + JSON tags match the platform's own stream event types byte-for-byte.
 package agent
 
 import (
@@ -54,7 +53,7 @@ const (
 
 	// EventTypeUsage carries LLM token usage for one invocation in the ReAct
 	// loop (a per-turn decision call or the terminal assembly call) or the
-	// per-request aggregate (OGA-420). Distinct event so usage never bloats the
+	// per-request aggregate. Distinct event so usage never bloats the
 	// content payloads and consumers can meter cost without parsing prose.
 	EventTypeUsage EventType = "task/usage"
 )
@@ -66,7 +65,7 @@ const (
 	TaskStateFailed    = "failed"
 	TaskStateCanceled  = "canceled"
 	// TaskStateInputRequired is the canonical A2A state for "the agent paused and
-	// needs the user to answer before it can continue" (OGA-446). Reactive-only:
+	// needs the user to answer before it can continue". Reactive-only:
 	// the proactive path never emits it (it has no user to ask). The turn carries
 	// a ClarificationPayload on the StatusPayload and executes no mutating tool.
 	TaskStateInputRequired = "input-required"
@@ -88,7 +87,7 @@ type ClarifyOption struct {
 }
 
 // ClarificationPayload is both the terminal task/status{input-required} payload
-// and the wire form of the pending_action_context continuation token (OGA-446).
+// and the wire form of the pending_action_context continuation token.
 // The agent emits it to ask the user a question (disambiguation, a missing
 // required field, or a pre-write confirmation); the platform persists it and
 // re-injects it on the follow-up turn so the same agent resumes deterministically.
@@ -158,7 +157,7 @@ type StatusPayload struct {
 	// Error is present only when State is "failed".
 	Error *StatusError `json:"error,omitempty"`
 
-	// Clarification is present only when State is "input-required" (OGA-446): the
+	// Clarification is present only when State is "input-required": the
 	// agent paused to ask the user a question. It is the pending_action_context
 	// the platform persists and re-injects on the resume turn.
 	Clarification *ClarificationPayload `json:"clarification,omitempty"`
@@ -318,7 +317,7 @@ type ArtifactPart struct {
 }
 
 // TokenUsage reports LLM token consumption for a single invocation or an
-// aggregate (OGA-420). Mirrors the gateway Usage shape but lives in the agent
+// aggregate. Mirrors the gateway Usage shape but lives in the agent
 // package so the wire schema has one home alongside the StreamEvent envelope.
 type TokenUsage struct {
 	PromptTokens     int `json:"prompt_tokens"`
@@ -361,7 +360,7 @@ type UsagePayload struct {
 	Usage TokenUsage `json:"usage"`
 
 	// Available is false when the proxy returned no usage for this call — the
-	// counts are then zero and MUST NOT be read as "0 tokens" (OGA-420: no
+	// counts are then zero and MUST NOT be read as "0 tokens" (no
 	// fabricated usage). True when the counts are real.
 	Available bool `json:"available"`
 }

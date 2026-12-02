@@ -13,7 +13,7 @@ import (
 
 // A synchronous reactive question (message/send) is answered by the ReAct
 // loop: the model's chosen tool runs with exactly the arguments it planned
-// (no _prior_result, OGA-1189), a kit write runs without an input-required
+// (no _prior_result), a kit write runs without an input-required
 // pause (this route carries no resume token back), and the reply is the
 // assembled answer.
 func TestAnswerReactive_RunsReActLoop(t *testing.T) {

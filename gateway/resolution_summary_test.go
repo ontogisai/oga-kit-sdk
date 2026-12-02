@@ -7,7 +7,7 @@ import (
 )
 
 // TestApprovalResolvedEvent_ResolutionSummaryOmittedWhenNil is the
-// backward-compatibility guard (OGA-382): an event without a summary must NOT
+// backward-compatibility guard: an event without a summary must NOT
 // emit a resolution_summary key, so older consumers see no shape change.
 func TestApprovalResolvedEvent_ResolutionSummaryOmittedWhenNil(t *testing.T) {
 	ev := ApprovalResolvedEvent{

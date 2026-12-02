@@ -15,35 +15,34 @@ import (
 //   - the stream-collect outcome (chunk count + assembled artifact size);
 //   - the per-turn ReAct loop (Thought, plan, tool_call, tool_result, usage,
 //     terminal status) on the stream→collect path — OGA_AGENT_TRACE implies the
-//     proactive ReAct log too (OGA-423 Gap 1), so a single flag surfaces the
+//     proactive ReAct log too, so a single flag surfaces the
 //     turn-by-turn reasoning + decisions, not just the final assembly prompt.
 //
 // These lines contain full prompts and tenant data. Turning the flag on in a
-// customer environment needs the operator's approval and a time box
-// (.kiro/steering/shared/tenant-data-privacy.md, OGA-1036); a committed config
+// customer environment needs the operator's approval and a time box;
+// a committed config
 // must never set it. OGA_PROACTIVE_REACT_LOG below is narrower but still logs
 // tool arguments and result previews, which are tenant data too.
 //
 // Wiring: for a locally-run agent (scripts/dev-kit.sh) add OGA_AGENT_TRACE=1 to
 // the sidecar's env line. For a deployed sidecar container (make demo) the
 // platform forwards OGA_AGENT_TRACE to the container when it is set on the
-// deploying process's environment (see internal/sidecar Manager.buildEnv).
+// deploying process's environment.
 func traceEnabled() bool {
 	v := os.Getenv("OGA_AGENT_TRACE")
 	return v == "1" || strings.EqualFold(v, "true")
 }
 
 // proactiveReActLogEnabled reports whether per-event ReAct-loop logging on the
-// stream→collect path (RunSync / RunText) is on (OGA-420 Gap 3). OFF by default,
+// stream→collect path (RunSync / RunText) is on. OFF by default,
 // opt-in via OGA_PROACTIVE_REACT_LOG ("1"/"true"). When on, runArtifact logs the
 // actual drained events (Thought, plan, tool_call, tool_result, usage, terminal
 // status) at Info level so a proactive proposal's reasoning is reconstructable
-// from logs without a UI consumer. OGA_AGENT_TRACE also enables this (OGA-423
-// Gap 1); this flag stays as the narrower opt-in for the ReAct log WITHOUT the
+// from logs without a UI consumer. OGA_AGENT_TRACE also enables this; this flag stays as the narrower opt-in for the ReAct log WITHOUT the
 // full prompt tracing OGA_AGENT_TRACE adds.
 //
 // Wiring mirrors OGA_AGENT_TRACE: set it on the deploying process's env and the
-// platform forwards it to the sidecar container (internal/sidecar Manager.buildEnv).
+// platform forwards it to the sidecar container.
 func proactiveReActLogEnabled() bool {
 	v := os.Getenv("OGA_PROACTIVE_REACT_LOG")
 	return v == "1" || strings.EqualFold(v, "true")

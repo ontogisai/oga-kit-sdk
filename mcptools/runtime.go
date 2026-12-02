@@ -29,18 +29,18 @@ const (
 // become a JSON-RPC transport error. The platform tool server carries the
 // isError to its caller as its structured tool error OGA-MCPG-DEPS-4003, with
 // the error's text (capped at 512 bytes) in the message; a successful result
-// reaches the caller unchanged (OGA-1133).
+// reaches the caller unchanged.
 type ToolHandler func(ctx context.Context, args json.RawMessage) (any, error)
 
 // Tool is a registered tool: its MCP definition plus the handler that runs it.
 //
-// A Tool is the SINGLE declaration a kit writes for each Tier 3 tool. The
+// A Tool is the SINGLE declaration a kit writes for each of its tools. The
 // runtime serves it via tools/list, and RenderToolsManifest emits it into the
 // kit manifest's tools/*.yaml — so the schema the sidecar serves and the schema
-// the platform registers from the manifest can never diverge (the OGA-582 root
-// cause of a hand-authored YAML drifting from the runtime Go schemas). Because
+// the platform registers from the manifest can never diverge (a hand-authored YAML
+// could drift from the runtime Go schemas). Because
 // InputSchema is a Go value marshaled by the emitter, a localized-object
-// property description (the OGA-582 bug) is structurally impossible.
+// property description is structurally impossible.
 type Tool struct {
 	// Name is the unique tool name (e.g. "fm_get_building_overview").
 	Name string
@@ -50,14 +50,14 @@ type Tool struct {
 	Description string
 	// InputSchema is the JSON Schema for the tool arguments (tools/list +
 	// manifest). Every `description` within it MUST be a plain string (JSON
-	// Schema property descriptions are not localizable — OGA-582).
+	// Schema property descriptions are not localizable).
 	InputSchema json.RawMessage
 	// Handler runs the tool. Required to Register (serve); may be nil in a slice
 	// passed to RenderToolsManifest (emission reads metadata only, never calls
 	// the handler).
 	Handler ToolHandler
 
-	// --- Manifest metadata (OGA-582). Optional; consumed by RenderToolsManifest,
+	// --- Manifest metadata. Optional; consumed by RenderToolsManifest,
 	// ignored by tools/list except DescriptionI18n's en-US fallback. ---
 
 	// DisplayNameI18n is the localized, human-readable tool name (manifest
@@ -67,12 +67,12 @@ type Tool struct {
 	// (manifest tools[].description). Legitimately localizable. When set, its
 	// en-US value is the tools/list description if Description is empty.
 	DescriptionI18n map[string]string
-	// Mutates marks a state-changing tool (confirm-before-write gate, OGA-446).
+	// Mutates marks a state-changing tool (confirm-before-write gate).
 	Mutates bool
 	// Composition lists the platform tools (kg_*) the handler calls through the
 	// Platform Gateway (manifest composition_reference). The union over the
-	// sidecar's tools is its grant at the gateway, which refuses any other tool
-	// (OGA-1121). The runtime also refuses, in process and in production, a
+	// sidecar's tools is its grant at the gateway, which refuses any other tool.
+	// The runtime also refuses, in process and in production, a
 	// gateway call outside the RUNNING tool's own Composition
 	// (gateway.CompositionError), so a handler that drifts from its declaration
 	// fails in its own tests and its call is never sent.
@@ -96,7 +96,7 @@ func (t Tool) listDescription() string {
 	return ""
 }
 
-// Runtime is the default MCP tool server runtime for domain-kit Tier 3
+// Runtime is the default MCP tool server runtime for a kit's own
 // sidecars. Construct it (NewRuntimeFromEnv or NewRuntime), register tools, and
 // call ListenAndServe.
 type Runtime struct {
@@ -128,7 +128,7 @@ func NewRuntime(gw *gateway.PlatformGatewayClient, closer io.Closer) *Runtime {
 }
 
 // NewRuntimeFromEnv builds a runtime with an authenticated gateway client from
-// the Sidecar-Manager-injected environment (OGA-404 bootstrap-mint via
+// the environment the platform sets on the sidecar (the bootstrap mint via
 // gateway.NewClientFromEnv). A bootstrap-mint failure is fatal and returned as
 // an error — the sidecar must not serve without a verifiable identity.
 func NewRuntimeFromEnv(ctx context.Context) (*Runtime, error) {

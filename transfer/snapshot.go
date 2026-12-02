@@ -1,11 +1,11 @@
 package transfer
 
 // OntologySnapshot is the full desired-ontology wire contract a Source
-// Connector submits to the platform's gated ontology-refresh intake (OGA-634).
+// Connector submits to the platform's gated ontology-refresh intake.
 // It is the FIRST-CLASS, versioned kit-author type for that submission: a kit
 // connector builds one and json.Marshals it directly, so the platform decode
 // can never silently drop a field the way a hand-mirrored copy of the
-// platform's internal structs could (OGA-636).
+// platform's internal structs could.
 //
 // It reuses the same element types the transfer writer already ships
 // (EntityTypeDef / RelationshipTypeDef / HierarchyEntry), so the rich,

@@ -16,7 +16,7 @@ import (
 // the request.
 //
 // Nothing in the SDK produces it any more: the only producer was the reserved
-// `oga.*` snapshot-config parsing, removed in OGA-930 when the platform stopped
+// `oga.*` snapshot-config parsing, removed when the platform stopped
 // reading the assertion off the artifact. It is retained because the 400-vs-500
 // distinction is part of the kit-facing contract, not a detail of that one feature —
 // a kit's own factory is the remaining legitimate producer.
@@ -51,7 +51,7 @@ var ErrInvalidLoadConfig = errors.New("invalid load config")
 //
 // An earlier version took a variadic of options, the only one being
 // WithGovernedPredicates, and reflected a reserved `oga.full_snapshot` config key
-// into the artifact header. All of that is gone (OGA-930): the platform resolves the
+// into the artifact header. All of that is gone: the platform resolves the
 // assertion from its OWN state, keyed on the gateway-verified identity of the sidecar
 // that submits, so nothing about it travels through the loader. Declare completeness
 // in the kit manifest — `loaders[].governed_predicates_file` for an operator-driven

@@ -94,8 +94,7 @@ type RegisterTypesRequest struct {
 
 	// RelationshipTypes declares edge types this call registers.
 	// Optional — a kit that only registers entity types leaves this
-	// empty. Relationship types are streamed after the entity types
-	// (OGA-659).
+	// empty. Relationship types are streamed after the entity types.
 	RelationshipTypes []RelationshipTypeDef
 
 	// TypeHierarchy declares parent-child relationships among
@@ -118,7 +117,7 @@ type EntityTypeDef struct {
 	Properties  []TypeProperty
 
 	// Materialization is "physical" (default/empty) or "logical" — the
-	// hybrid ontology modeling flag (OGA-584). Empty ⇒ physical.
+	// hybrid ontology modeling flag. Empty ⇒ physical.
 	Materialization transfer.Materialization
 
 	// PhysicalType is the materialised physical type a logical type's
@@ -127,7 +126,7 @@ type EntityTypeDef struct {
 }
 
 // RelationshipTypeDef is the kit-author-facing relationship type
-// definition. Mirrors transfer.RelationshipTypeDef (OGA-659) — declare
+// definition. Mirrors transfer.RelationshipTypeDef — declare
 // DisplayName/Description the same way you do on EntityTypeDef.
 type RelationshipTypeDef struct {
 	Name string
@@ -142,7 +141,7 @@ type RelationshipTypeDef struct {
 	Properties  []TypeProperty
 
 	// Materialization is "physical" (default/empty) or "logical" — the
-	// hybrid ontology modeling flag (OGA-584, C7). Empty ⇒ physical.
+	// hybrid ontology modeling flag. Empty ⇒ physical.
 	Materialization transfer.Materialization
 
 	// PhysicalType is the materialised physical edge type a logical

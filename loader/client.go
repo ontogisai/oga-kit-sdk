@@ -15,11 +15,11 @@ import (
 	"github.com/ontogisai/oga-kit-sdk/internal/redact"
 )
 
-// Client is a thin HTTP client for the loader contract. The platform's
-// DataImportWorkflow uses it to drive loader sidecars; kit authors may use
+// Client is a thin HTTP client for the loader contract. The platform
+// uses it to drive loader sidecars; kit authors may use
 // it from integration tests against their own sidecar.
 //
-// The client itself does no retrying — callers (e.g., Temporal activities)
+// The client itself does no retrying — callers (e.g., the platform's import job)
 // own the retry policy. Errors returned mirror the HTTP status: a non-2xx
 // response yields an [HTTPError] with the decoded ErrorResponse body when
 // the sidecar produced one.
@@ -245,7 +245,7 @@ type HTTPError struct {
 
 // Error quotes at most redact.MaxQuotedBody (512) bytes of the loader's
 // answer: up to 448 bytes of its message (an S3-style XML body is reduced to
-// its code) and up to 64 of its code (OGA-1036). The platform wraps this text
+// its code) and up to 64 of its code. The platform wraps this text
 // into its own errors and workflow results.
 func (e *HTTPError) Error() string {
 	if e.Body != nil && e.Body.Message != "" {

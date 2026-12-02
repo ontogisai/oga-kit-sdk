@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Kit-supplied extra routes (OGA-892 / OGA-891 spec R5).
+// Kit-supplied extra routes.
 //
 // The point of this surface is that needing one extra endpoint must not force a
 // kit to abandon connector.ListenAndServe and re-implement the contract by hand.

@@ -403,7 +403,7 @@ func TestReport_StringNamesTheUnit(t *testing.T) {
 	}
 }
 
-// The short-lived breakdown (OGA-1372): a total under counts, its per-type
+// The short-lived breakdown: a total under counts, its per-type
 // breakdown summing to it, and the changed key names; all absent from an older
 // platform, which decodes as zero and empty.
 func TestReport_ShortLivedFieldsDecode(t *testing.T) {

@@ -16,7 +16,7 @@ package agent
 // MCP Tool Names — single source of truth.
 //
 // These constants mirror the tool names registered by the platform's MCP Tool
-// Server (internal/mcptoolserver). When adding a new tool to the platform,
+// Server. When adding a new tool to the platform,
 // add a constant here so kit authors can reference it in agent profiles
 // without hardcoding strings.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -56,8 +56,7 @@ const (
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tool Categories — must match CategoryKG* constants in
-// internal/mcptoolserver/tool_def.go on the platform side.
+// Tool Categories — must match the platform's tool categories.
 // ─────────────────────────────────────────────────────────────────────────────
 const (
 	CategoryKGCRUD       = "kg_crud"
@@ -104,8 +103,7 @@ var StandardKnowledgeReadTools = []string{
 // ─────────────────────────────────────────────────────────────────────────────
 // Planner Prompt Template
 //
-// This is the same shape the platform's Knowledge Agent uses
-// (internal/agent/knowledge_agent.go knowledgeAgentPlanningPrompt). Kit
+// This is the same shape the platform's Knowledge Agent uses. Kit
 // agents use it identically so the LLM planner produces consistent plans
 // across the KA and kit-supplied agents.
 //
@@ -116,7 +114,7 @@ var StandardKnowledgeReadTools = []string{
 //	           terminology). Empty string when not provided (the common case).
 //	           This is NOT the proposal-framed ProactiveReasoning.SystemPrompt —
 //	           injecting that made the model reply in prose and fail plan
-//	           parsing (OGA-387).
+//	           parsing.
 //	%s (2nd) — Current RFC3339 timestamp.
 //	%s (3rd) — Available MCP tool descriptions (one per line).
 //	%s (4th) — Current 4-digit year (for time-range rules).
@@ -128,7 +126,7 @@ var StandardKnowledgeReadTools = []string{
 // template at runtime.
 // ─────────────────────────────────────────────────────────────────────────────
 // PlanCorrectionInstruction is the corrective user turn sent on the single
-// retry when the planner LLM returned prose instead of a JSON plan (OGA-387).
+// retry when the planner LLM returned prose instead of a JSON plan.
 // It is appended after the model's bad reply (echoed as an assistant message)
 // so the model can self-correct. Keep it blunt and format-only — it must not
 // reintroduce any task framing that competes with "return JSON".

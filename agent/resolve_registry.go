@@ -6,7 +6,7 @@ package agent
 //
 // Adding a new tool, or adapting to a changed output shape, is a one-line entry
 // here plus a test — no extractor logic changes. Shapes are captured from the
-// handler output structs in oga-platform/internal/mcptoolserver.
+// platform tools' result shapes.
 var DefaultRegistry = Registry{
 	// kg_search → {"results":[{"entity_id":...}]}  (handler_search.go: SearchResult)
 	"kg_search": {

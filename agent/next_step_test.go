@@ -114,7 +114,7 @@ func TestRequestNextStep_RendersToolsHintsAndTranscript(t *testing.T) {
 }
 
 // TestRequestNextStep_CapturesUsage verifies the decision call surfaces token
-// usage from the gateway response (OGA-420 Gap 2).
+// usage from the gateway response.
 func TestRequestNextStep_CapturesUsage(t *testing.T) {
 	gw := &fakeGateway{chatResponses: []chatResponse{
 		{
@@ -135,7 +135,7 @@ func TestRequestNextStep_CapturesUsage(t *testing.T) {
 }
 
 // TestRequestNextStep_UsageSumsCorrectiveRetry verifies the decision usage sums
-// the initial (unparseable) completion and the corrective retry (OGA-420).
+// the initial (unparseable) completion and the corrective retry.
 func TestRequestNextStep_UsageSumsCorrectiveRetry(t *testing.T) {
 	gw := &fakeGateway{chatResponses: []chatResponse{
 		{content: `not json`, usage: &gateway.Usage{PromptTokens: 100, CompletionTokens: 10, TotalTokens: 110}},

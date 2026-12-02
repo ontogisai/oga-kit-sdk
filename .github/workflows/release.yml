@@ -140,14 +140,20 @@ jobs:
           TAG: ${{ needs.check.outputs.tag }}
           PRERELEASE: ${{ needs.check.outputs.prerelease }}
         run: |
+          set -o pipefail
           PRERELEASE_FLAG=""
           if [ "$PRERELEASE" = "true" ]; then
             PRERELEASE_FLAG="--prerelease"
           fi
+          # The notes are GitHub's generated notes with bracketed tracker
+          # references ("[ABC-123]") removed from the pull request titles.
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" --jq .body \
+            | sed -E 's/ ?\[[A-Z][A-Z0-9]*-[0-9]+\]//g' > "$RUNNER_TEMP/notes.md"
           # gh release create implicitly creates the tag at --target.
           gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "$TAG" \
-            --generate-notes \
+            --notes-file "$RUNNER_TEMP/notes.md" \
             $PRERELEASE_FLAG

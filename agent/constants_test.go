@@ -6,7 +6,7 @@ import (
 )
 
 // TestPlannerPromptTemplate_NoSensorFilter is the regression guard for
-// OGA-314 Scope 3 (SDK-side mirror of the platform fix). The kg_ts_* tools'
+// the planner prompt's filter field (the SDK-side mirror of the platform fix). The kg_ts_* tools'
 // input schema names the filter field `source_filter`, but earlier drafts of
 // the planner prompt told the LLM to use `sensor_filter`. The LLM faithfully
 // followed the prompt and every kg_ts_analyze plan with KG-based source
@@ -17,7 +17,7 @@ import (
 // `sensor_filter` in the SDK planner prompt fails CI immediately.
 func TestPlannerPromptTemplate_NoSensorFilter(t *testing.T) {
 	if strings.Contains(PlannerPromptTemplate, "sensor_filter") {
-		t.Fatal("SDK planner prompt contains 'sensor_filter' — the kg_ts_* tools expect 'source_filter' (matches the platform-side schema in oga-platform/internal/mcptoolserver/register_tier1.go). Reverting introduces OGA-CORE-VAL-1001 errors at the handler.")
+		t.Fatal("SDK planner prompt contains 'sensor_filter' — the kg_ts_* tools expect 'source_filter'. Reverting introduces OGA-CORE-VAL-1001 errors at the handler.")
 	}
 }
 
@@ -48,7 +48,7 @@ func TestPlannerPromptTemplate_DocumentsSourceFilter(t *testing.T) {
 	}
 }
 
-// TestPlannerPromptTemplate_MetricRequired is the OGA-387 regression guard:
+// TestPlannerPromptTemplate_MetricRequired is the regression guard:
 // the planner template MUST mandate the `metric` argument for the kg_ts_*
 // tools and warn against a source_filter that binds nothing (only max_sources).
 // Without this, the planner LLM omits `metric` and the tools reject the call
@@ -56,7 +56,7 @@ func TestPlannerPromptTemplate_DocumentsSourceFilter(t *testing.T) {
 // route).
 func TestPlannerPromptTemplate_MetricRequired(t *testing.T) {
 	if !strings.Contains(PlannerPromptTemplate, "metric (REQUIRED)") {
-		t.Error("planner template must mark `metric` as REQUIRED for kg_ts_read/kg_ts_analyze (OGA-387)")
+		t.Error("planner template must mark `metric` as REQUIRED for kg_ts_read/kg_ts_analyze")
 	}
 	if !strings.Contains(PlannerPromptTemplate, "OGA-CORE-VAL-1001") {
 		t.Error("planner template should name the validation error the ts tools raise when metric/source is missing")

@@ -21,7 +21,7 @@ import (
 	"github.com/ontogisai/oga-kit-sdk/transfer"
 )
 
-// Sync now (OGA-1270): POST /connector/sync/{binding} runs one drain of a poll
+// Sync now: POST /connector/sync/{binding} runs one drain of a poll
 // binding, single-flight with the ticker, and GET /connector/sync/{binding}
 // reports the latest one.
 

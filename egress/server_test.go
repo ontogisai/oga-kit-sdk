@@ -362,7 +362,7 @@ func TestListenAndServe_Validation(t *testing.T) {
 	}
 }
 
-// OGA-874: a component that cannot reach its external system at startup must
+// A component that cannot reach its external system at startup must
 // NOT abort the process — the HTTP server (including /livez and /healthz)
 // must still come up, so the container is never crash-looped over a transient
 // third-party outage. Property P1 in the design doc.
@@ -511,7 +511,7 @@ func TestBatch_FailedWithoutReasonStillCarriesOne(t *testing.T) {
 //
 // It went because its own contract note said the MANIFEST is authoritative for
 // what gets pushed, which is the argument against serving a second partial
-// description of the same thing. OGA-846's ontology_sync lane then made it wrong
+// description of the same thing. The ontology_sync lane then made it wrong
 // as well as unused: it reported entity types only, so it could not describe a
 // component's catalog anchors.
 func TestEntityTypesEndpoint_IsNotServed(t *testing.T) {
@@ -539,7 +539,7 @@ func TestEntityTypesEndpoint_IsNotServed(t *testing.T) {
 	}
 }
 
-// --- OGA-874 follow-up: the push lanes are gated until the initial Connect
+// --- The push lanes are gated until the initial Connect
 // attempt completes, so binding the listener first does not cost the guarantee
 // that Sync is never called before Connect had its chance (Requirement 18).
 

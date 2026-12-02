@@ -27,7 +27,7 @@ import (
 //     InvestigationLLMPlanner: it front-loads a deterministic kg_get_entity per
 //     seed entity (guaranteed grounding) and then lets the agent's full-toolbox
 //     LLM planner add question-relevant evidence (SOP, history, trends) — the
-//     same dynamic planner the chat path uses (OGA-378, Option 2).
+//     same dynamic planner the chat path uses.
 //   - Otherwise (plain chat) it uses LLMToolPlanner, like the platform's
 //     Knowledge Agent: the LLM plans MCP tools dynamically per request.
 //
@@ -36,7 +36,7 @@ import (
 // autonomous proactive event (it references event placeholders like
 // {entity_id} that only exist on the proactive event). Running it on the
 // reactive path would replay that rigid plan against an interactive query —
-// the placeholders pass through literally and tool calls fail (OGA-348). The
+// the placeholders pass through literally and tool calls fail. The
 // investigation planner above is the reactive analogue: it seeds on CONCRETE
 // ids (no placeholders) and reaches the rest of the toolbox via the LLM
 // planner. The grounding strategy is consumed exclusively by the proactive
@@ -55,7 +55,7 @@ type HandlerOption func(*handlerConfig)
 
 // WithAgentDelegation enables a reactive-only agent-delegation capability: the
 // domain agent's Investigate/chat loop may call ToolName to stream the named
-// downstream agent's answer in (OGA-419 G3). Add multiple for several
+// downstream agent's answer in. Add multiple for several
 // delegations. The proactive proposal path never receives these — palette
 // purity (Property 5) is preserved by construction (the proactive handler does
 // not consult this option).
@@ -71,7 +71,7 @@ func WithAgentDelegation(d AgentDelegation) HandlerOption {
 // descriptor. It is enabled per-agent through the profile
 // (spec.reactive_delegation.knowledge_agent: true) — see effectiveDelegations —
 // rather than a compile-time handler option, so kit authors opt in via config,
-// default opt-out (OGA-419 G3).
+// default opt-out.
 func knowledgeAgentDelegation() AgentDelegation {
 	return AgentDelegation{
 		ToolName:    "ask_knowledge_agent",
@@ -114,7 +114,7 @@ func NewDefaultStreamHandler(cfg Config, opts ...HandlerOption) agent.StreamHand
 	pipeline := NewPipeline()
 	// schemaCache memoizes discovered MCP tool input schemas for the lifetime
 	// of this handler so the ReAct planner renders correct tool-argument
-	// summaries instead of guessing parameter names (OGA-431).
+	// summaries instead of guessing parameter names.
 	schemaCache := newToolSchemaCache()
 
 	return func(ctx context.Context, rt *agent.DefaultRuntime, msg *agent.A2AMessage, stream agent.StreamWriter) error {
@@ -182,14 +182,14 @@ func buildReactiveRequest(
 	delegations := effectiveDelegations(profile, explicitDelegations)
 
 	// Select the reactive planner per request. When the investigation forward
-	// carries an enriched investigation context (OGA-381 — built server-side
-	// by Frontier's Enricher), ground deterministically on its seed ids AND
+	// carries an enriched investigation context (built server-side
+	// by Frontier), ground deterministically on its seed ids AND
 	// anchor the assembly prompt to the original proposal; otherwise plan
 	// tools dynamically via the LLM. The proactive grounding strategy is never
-	// used here (see the doc comment + OGA-348).
+	// used here (see the doc comment).
 	invCtx, hasInvCtx := investigationContextFromMessage(msg.Params.Message)
 	var investigationIDs []string
-	// plannerQuery carries a PLANNING framing for the StreamPlanner (OGA-398):
+	// plannerQuery carries a PLANNING framing for the StreamPlanner:
 	// the factual proposal context + the operator's question, WITHOUT the
 	// assembly-only "ground ONLY in results / do not re-propose" directive
 	// that (when fed to a planner) suppresses evidence gathering and yields
@@ -205,7 +205,7 @@ func buildReactiveRequest(
 		// Guarantee grounding on the proposal's concrete seed entities, then
 		// let the agent's full-toolbox LLM planner add question-relevant
 		// evidence (SOP, history, trends). The seed fetch is batched into one
-		// kg_get_entity call (OGA-419). When the thread already grounded these
+		// kg_get_entity call. When the thread already grounded these
 		// seeds recently (Frontier sets investigation_seeds_grounded from
 		// per-agent history recency + freshness TTL), skip the seed fetch and
 		// reason over the injected history instead.
@@ -240,7 +240,7 @@ func buildReactiveRequest(
 		assemblyPrompt = appendInvestigationBriefingDirective(assemblyPrompt)
 	}
 
-	// OGA-446 resume token (nil on a fresh turn). Parsed once: seeds the
+	// The resume token (nil on a fresh turn). Parsed once: seeds the
 	// planner (SeedFacts) AND gates confirm-before-write (PendingConfirmation).
 	pendingActionCtx := pendingActionContextFromMessage(msg.Params.Message)
 
@@ -255,7 +255,7 @@ func buildReactiveRequest(
 		InvestigationEntityIDs: investigationIDs,
 		// Persona + palette for the ReAct planner. Reactive palette is the
 		// profile tool union; the domain-agent reactive path ALSO carries the
-		// profile grounding strategy as advisory hints (OGA-419) so an
+		// profile grounding strategy as advisory hints so an
 		// Investigate session reasons with the same advised tools as the
 		// proposal. ask_knowledge_agent delegation is added by profile config
 		// (spec.reactive_delegation.knowledge_agent) — default opt-out — and is
@@ -263,7 +263,7 @@ func buildReactiveRequest(
 		Persona:           reactivePersona(ctx, schemaCache, gw, profile, delegations),
 		GroundingStrategy: reactiveGroundingHints(profile),
 		Delegations:       delegations,
-		// Resume (OGA-446): Frontier re-injects pending_action_context after an
+		// Resume: Frontier re-injects pending_action_context after an
 		// input-required turn. SeedFacts gives the planner the paused
 		// question + partial arguments structurally (not just via history), and
 		// PendingConfirmation lets confirm-before-write recognise a now-confirmed
@@ -283,7 +283,7 @@ func buildReactiveRequest(
 // grounding strategy is a deterministic plan tuned for an autonomous proactive
 // event and references event placeholders (e.g. {entity_id}) that do not exist
 // on a reactive query. The grounding strategy is consumed only by the proactive
-// handler (NewProactiveMessageHandler → runProactiveReasoning). See OGA-348.
+// handler (NewProactiveMessageHandler → runProactiveReasoning).
 func reactiveStreamPlanner(rt *agent.DefaultRuntime) Planner {
 	return reactivePlanner(rt.Deps().Gateway, rt)
 }
@@ -296,13 +296,13 @@ func reactivePlanner(gw PlatformAccess, rt *agent.DefaultRuntime) Planner {
 // reactivePersona builds the planner persona for the reactive path: the domain
 // system prompt (when the profile declares one) plus the profile tool union,
 // extended with any agent-delegation capabilities (rendered into the palette so
-// the planner can choose them — OGA-419 G3).
+// the planner can choose them).
 //
 // The profile's MCP tools are discovered via the gateway (cached) so each tool
 // renders with its input-schema argument summary in the decision prompt,
-// instead of a bare name the LLM has to guess arguments for (OGA-431). When
-// discovery is unavailable the persona degrades to names-only — the pre-OGA-431
-// behavior. Delegation descriptors (name + description, no input schema) are
+// instead of a bare name the LLM has to guess arguments for. When
+// discovery is unavailable the persona degrades to names-only, the
+// earlier behavior. Delegation descriptors (name + description, no input schema) are
 // merged in after the discovered MCP schemas.
 func reactivePersona(ctx context.Context, cache *toolSchemaCache, gw PlatformAccess, profile *agent.DomainAgentProfile, delegations []AgentDelegation) PlannerPersona {
 	sys := ""
@@ -321,8 +321,8 @@ func reactivePersona(ctx context.Context, cache *toolSchemaCache, gw PlatformAcc
 }
 
 // reactiveGroundingHints returns the profile grounding strategy so the reactive
-// Investigate path reasons with the same advised tools as the proactive path
-// (OGA-419). Hints are advisory under the ReAct loop — never a forced chain.
+// Investigate path reasons with the same advised tools as the proactive path.
+// Hints are advisory under the ReAct loop — never a forced chain.
 func reactiveGroundingHints(profile *agent.DomainAgentProfile) []agent.GroundingStep {
 	if profile == nil || profile.ProactiveReasoning == nil {
 		return nil
@@ -333,10 +333,10 @@ func reactiveGroundingHints(profile *agent.DomainAgentProfile) []agent.Grounding
 // Metadata key carrying the enriched investigation context on an inbound A2A
 // message (set by Frontier when it force-routes an [Investigate] follow-up).
 // Mirrors the platform's stateless-investigation contract
-// (internal/agent/investigation_stateless.go) by value.
+// by value.
 const metadataKeyInvestigationContext = "investigation_context"
 
-// metadataKeyPendingActionContext carries the pending_action_context (OGA-446)
+// metadataKeyPendingActionContext carries the pending_action_context
 // that Frontier re-injects on the turn AFTER an input-required pause, so the
 // resuming agent's confirm-before-write recognises the now-confirmed action.
 // Aliased to the agent-package constant so the body key and the serve.go header
@@ -344,7 +344,7 @@ const metadataKeyInvestigationContext = "investigation_context"
 const metadataKeyPendingActionContext = agent.MetadataKeyPendingActionContext
 
 // pendingActionContextFromMessage parses the pending_action_context JSON from an
-// inbound A2A message's metadata (OGA-446). Frontier persists the
+// inbound A2A message's metadata. Frontier persists the
 // ClarificationPayload emitted on an input-required turn and re-injects it here.
 // Returns nil when absent or unparseable — fail-safe: a missing/garbled token
 // degrades to a fresh reactive turn (the agent re-asks), never a stale write.
@@ -372,7 +372,7 @@ func pendingActionContextFromMessage(m *agent.Message) *agent.ClarificationPaylo
 // proposal's seed entities recently (within the freshness window, decided from
 // per-agent history recency). When set, the reactive investigation planner
 // skips the deterministic seed fetch and reasons over the injected per-agent
-// history instead (OGA-419). Accepts bool true or the string "true".
+// history instead. Accepts bool true or the string "true".
 const metadataKeySeedsGrounded = "investigation_seeds_grounded"
 
 // seedsAlreadyGrounded reports whether the inbound message carries the
@@ -394,7 +394,7 @@ func seedsAlreadyGrounded(m *agent.Message) bool {
 }
 
 // investigationContext is the local struct used to unmarshal the ENRICHED
-// investigation_context JSON forwarded by Frontier's Enricher (OGA-381 §6.3).
+// investigation_context JSON Frontier forwards.
 // This is the fat, server-resolved shape — distinct from the thin wire handle
 // gateway.InvestigationContextPayload (which no longer carries these fields).
 // Reading it via a local struct keeps the SDK decoupled from the enriched
@@ -413,9 +413,9 @@ type investigationContext struct {
 }
 
 // investigationContextFromMessage parses the enriched investigation_context JSON
-// from an inbound A2A message's metadata (OGA-381). Frontier, when it
+// from an inbound A2A message's metadata. Frontier, when it
 // force-routes an [Investigate] follow-up to the proposing agent, injects the
-// Enricher-built context. Returns (nil, false) when absent or unparseable — the
+// context it built. Returns (nil, false) when absent or unparseable — the
 // caller then falls back to the LLM planner (plain chat).
 func investigationContextFromMessage(m *agent.Message) (*investigationContext, bool) {
 	if m == nil || m.Metadata == nil {
@@ -481,7 +481,7 @@ type investigationPromptData struct {
 }
 
 // investigationContextTemplate is the proposal-anchoring block prepended to the
-// user's question (OGA-381 §5.3). Sections render only when their field is
+// user's question. Sections render only when their field is
 // non-empty; the trailing directive instructs the assembly LLM to brief on the
 // original proposal rather than re-propose.
 const investigationContextTemplate = `[Investigation context{{if .ActionType}} — the proposing agent recommended: "{{.ActionType}}"{{end}}
@@ -513,7 +513,7 @@ var investigationContextTmpl = template.Must(
 
 // enrichQueryWithInvestigationContext prepends a proposal-anchoring block to the
 // user's question so the assembly LLM briefs on THE ORIGINAL proposal rather
-// than re-proposing from scratch (OGA-381 §5.3). It renders
+// than re-proposing from scratch. It renders
 // investigationContextTemplate with the non-empty proposal fields; when no
 // anchoring fields are present (or the template fails) the query is returned
 // unchanged — enrichment is best-effort and never blocks the query.
@@ -541,7 +541,7 @@ func enrichQueryWithInvestigationContext(userText string, ic *investigationConte
 }
 
 // investigationPlannerTemplate is the PLANNING-framed proposal context handed
-// to the StreamPlanner (OGA-398). Unlike investigationContextTemplate (which
+// to the StreamPlanner. Unlike investigationContextTemplate (which
 // instructs the ASSEMBLY LLM to "ground ONLY in the tool results" and "not
 // propose a different action"), this template asks the planner to GATHER the
 // evidence needed to assess the proposal — it deliberately omits those
@@ -573,8 +573,8 @@ var investigationPlannerTmpl = template.Must(
 	template.New("investigation_planner").Parse(investigationPlannerTemplate),
 )
 
-// buildInvestigationPlannerQuery renders the planner-framed investigation query
-// (OGA-398). It carries the factual proposal context + the operator's question
+// buildInvestigationPlannerQuery renders the planner-framed investigation query.
+// It carries the factual proposal context + the operator's question
 // but NONE of the assembly-only directives. When no anchoring fields are
 // present it returns the user text unchanged (the planner still gets the raw
 // question + the InvestigationLLMPlanner's evidence-class augmentation).

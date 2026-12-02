@@ -30,7 +30,7 @@ func (c tokenManagerCloser) Close() error {
 }
 
 // NewClientFromEnv builds an authenticated PlatformGatewayClient from the
-// Sidecar-Manager-injected environment, for non-agent sidecars (MCP tool
+// environment the platform sets on the sidecar, for non-agent sidecars (MCP tool
 // servers, loaders) and any downstream code that wants the agent's auth wiring
 // without the full agent runtime.
 //
@@ -57,7 +57,7 @@ func NewClientFromEnv(ctx context.Context) (*PlatformGatewayClient, io.Closer, e
 
 	tm, err := auth.NewTokenManagerFromEnv(ctx, auth.EnvTokenManagerConfig{
 		GatewayURL: strings.TrimRight(gatewayURL, "/"),
-		// AGENT_REGISTRATION_ID (manager-injected) is read inside the helper;
+		// AGENT_REGISTRATION_ID (platform-set) is read inside the helper;
 		// no profile-derived fallback is available for a non-agent sidecar.
 	})
 	if err != nil {

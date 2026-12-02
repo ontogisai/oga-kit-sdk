@@ -56,7 +56,7 @@ type Config struct {
 	Sink TimeseriesSink
 
 	// OutcomeReportReceiver accepts the platform's sync-outcome report for the
-	// submissions THIS connector made (OGA-917), served at
+	// submissions THIS connector made, served at
 	// [outcomereport.Path].
 	//
 	// Set it when the kit's manifest declares receives_outcome_report on this
@@ -140,7 +140,7 @@ type Config struct {
 	IdleTimeout       time.Duration
 	ShutdownTimeout   time.Duration
 
-	// Background Connect retry (OGA-874). When the INITIAL Connect attempt
+	// Background Connect retry. When the INITIAL Connect attempt
 	// fails, the SDK retries it on an exponential backoff until it succeeds or
 	// the context ends, so a connector recovers from a transient upstream
 	// outage without an operator pressing anything and without every kit author
@@ -226,14 +226,13 @@ func (c *Config) defaults() {
 // cancelled or SIGTERM/SIGINT arrives, then drains poll loops and shuts the
 // HTTP server down gracefully.
 //
-// Connect is called AFTER the listener is up (OGA-874). A Connect failure is
+// Connect is called AFTER the listener is up. A Connect failure is
 // logged and left for the connector's own Health(ctx) to reflect — it no
 // longer aborts startup. Bindings() is read regardless of Connect's outcome:
 // a connector's binding declaration is static kit metadata and does not
 // depend on connectivity, so the connector still registers its webhook routes
 // and poll-loop scaffolding while its external system is down. See the
-// [SourceConnector] doc comment for the full contract; the rationale is
-// recorded in .kiro/specs/sidecar-external-dependency-health/design.md.
+// [SourceConnector] doc comment for the full contract.
 func ListenAndServe(ctx context.Context, cfg *Config, impl SourceConnector) error {
 	if cfg == nil {
 		return errors.New("connector.ListenAndServe: nil config")
@@ -426,7 +425,7 @@ type server struct {
 	// connectPending is true from the moment ListenAndServe binds the listener
 	// until the initial Connect attempt has COMPLETED (whether it succeeded or
 	// failed). While it is set, inbound webhook DELIVERY answers 503 rather
-	// than being processed (OGA-874). Symmetric with the egress server's gate;
+	// than being processed. Symmetric with the egress server's gate;
 	// see that field's comment for the full rationale.
 	//
 	// The zero value is deliberately "not pending" so a directly-constructed
@@ -530,7 +529,7 @@ func (c *countingWriter) WriteHierarchy(ctx context.Context, h transfer.Hierarch
 // PathLivez and PathTestConnection are unprefixed (livez, platform-wide
 // convention) and connector-namespaced (test-connection, mirroring the egress
 // contract's /egress/test-connection) respectively. See handleLivez and
-// handleTestConnection (OGA-874).
+// handleTestConnection.
 const (
 	PathLivez          = "/livez"
 	PathTestConnection = "/connector/test-connection"
@@ -631,8 +630,7 @@ func (s *server) mux() http.Handler {
 	// Registered UNCONDITIONALLY, even with a nil receiver: the shared handler
 	// answers 501 in that case, which the platform reads as "does not receive"
 	// and dead-letters. Registering it only when a receiver is present would
-	// yield 404 instead, which is indistinguishable from a misdeployed sidecar
-	// (OGA-917 D6).
+	// yield 404 instead, which is indistinguishable from a misdeployed sidecar.
 	// MaxRequestBytes is left to the handler's own default: this Config has no
 	// body-cap field (the webhook path hardcodes its own), and a report is
 	// bounded by construction anyway.
@@ -977,7 +975,7 @@ func (s *server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 // handleLivez answers 200 as soon as the process is up — it has no dependency
 // on Connect, Bindings, or Health(ctx) at all. This is the endpoint the
-// platform's K8s readiness/liveness probes target for this role (OGA-874): a
+// platform's K8s readiness/liveness probes target for this role: a
 // container that can answer this is doing its job of being a process,
 // regardless of whether its external system is currently reachable.
 func (s *server) handleLivez(w http.ResponseWriter, _ *http.Request) {

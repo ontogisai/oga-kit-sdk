@@ -124,8 +124,8 @@ func TestBuildSubmitActionInput_MediumRiskNotEligible(t *testing.T) {
 	}
 }
 
-// TestProactiveBudget verifies the detached reasoning timeout derivation
-// (OGA-343): sum of context-gather + reasoning timeouts plus SubmitAction
+// TestProactiveBudget verifies the detached reasoning timeout derivation:
+// sum of context-gather + reasoning timeouts plus SubmitAction
 // headroom, with a generous fallback when the profile leaves them unset.
 func TestProactiveBudget(t *testing.T) {
 	const fallback = 120 * time.Second
@@ -163,8 +163,8 @@ func TestProactiveBudget(t *testing.T) {
 
 // TestProactiveAssemblyPrompt_IncludesPayloadSchema verifies the assembly
 // prompt renders each candidate action's declared payload schema inline so the
-// reasoning LLM knows the required fields + enum constraints it must satisfy
-// (OGA-343). Without this the LLM guesses payload fields and RunSync's post-hoc
+// reasoning LLM knows the required fields + enum constraints it must satisfy.
+// Without this the LLM guesses payload fields and RunSync's post-hoc
 // schema validation rejects the output.
 func TestProactiveAssemblyPrompt_IncludesPayloadSchema(t *testing.T) {
 	profile := &agent.DomainAgentProfile{
@@ -196,7 +196,7 @@ func TestProactiveAssemblyPrompt_IncludesPayloadSchema(t *testing.T) {
 }
 
 // TestAckAccepted verifies the fast-ack response shape returned to the Event
-// Router before async reasoning begins (OGA-343).
+// Router before async reasoning begins.
 func TestAckAccepted(t *testing.T) {
 	resp := agent.AckAccepted(&agent.ProactiveEvent{EventType: "EntityAnomalyEvent"})
 	if resp == nil || resp.Message == nil {

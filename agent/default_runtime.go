@@ -23,8 +23,8 @@ type RuntimeDepsConfig struct {
 	EventStreamCreds string
 
 	// AgentID is this agent's unique identifier. It is the fallback
-	// registration id for the workload-token mint when the Sidecar Manager did
-	// not inject AGENT_REGISTRATION_ID.
+	// registration id for the workload-token mint when the platform did
+	// not set AGENT_REGISTRATION_ID.
 	AgentID string
 
 	// TenantID is the tenant this agent serves.
@@ -66,7 +66,7 @@ func ConnectRuntimeDeps(ctx context.Context, cfg *RuntimeDepsConfig) (*RuntimeDe
 	}
 
 	// Mint and renew the workload token from the bootstrap identity the
-	// Sidecar Manager injected (AGENT_BOOTSTRAP_KIND). With none, the agent
+	// platform set (AGENT_BOOTSTRAP_KIND). With none, the agent
 	// has no token and the gateway answers its calls with 401.
 	tm, err := buildTokenManager(ctx, cfg)
 	if err != nil {
@@ -83,7 +83,7 @@ func ConnectRuntimeDeps(ctx context.Context, cfg *RuntimeDepsConfig) (*RuntimeDe
 // buildTokenManager builds the agent's workload-token manager. It delegates to
 // auth.NewTokenManagerFromEnv, the single source of truth for how a sidecar
 // acquires its gateway token, shared with the gateway env client and the MCP
-// tools runtime (OGA-421). AGENT_REGISTRATION_ID (manager-injected) wins;
+// tools runtime. AGENT_REGISTRATION_ID (platform-set) wins;
 // cfg.AgentID is the fallback registration id.
 func buildTokenManager(ctx context.Context, cfg *RuntimeDepsConfig) (*auth.TokenManager, error) {
 	return auth.NewTokenManagerFromEnv(ctx, auth.EnvTokenManagerConfig{
@@ -122,14 +122,14 @@ type DefaultRuntime struct {
 	card    *AgentCard
 	planner PlannerConfig
 
-	// streamHandler is the OGA-303 hook that delegates HandleStream to the
+	// streamHandler is the hook that delegates HandleStream to the
 	// streampipeline orchestrator. Kit sidecars wire it in main.go via
 	// WithStreamHandler. When nil, HandleStream uses a degraded sync
 	// fallback (reason() + 3 events) so unit tests don't require the full
 	// pipeline.
 	streamHandler StreamHandlerFunc
 
-	// messageHandler is the OGA-317 hook that overrides synchronous
+	// messageHandler is the hook that overrides synchronous
 	// HandleMessage. Kit sidecars wire the proactive-capable handler in
 	// main.go via WithMessageHandler (the default proactive handler lives in
 	// the streampipeline package to avoid an agent→streampipeline import
@@ -149,7 +149,7 @@ func WithPlannerConfig(cfg PlannerConfig) RuntimeOption {
 	return func(rt *DefaultRuntime) { rt.planner = cfg }
 }
 
-// WithStreamHandler injects the OGA-303 streampipeline-backed streaming
+// WithStreamHandler injects the streampipeline-backed streaming
 // handler. Required for production kit sidecars; without it, HandleStream
 // falls back to a degraded 3-event path.
 func WithStreamHandler(handler StreamHandlerFunc) RuntimeOption {
@@ -171,7 +171,7 @@ func WithMessageHandler(h MessageHandlerFunc) RuntimeOption {
 
 // NewDefaultRuntime creates a new DefaultRuntime with the given profile and deps.
 // Use WithStreamHandler in opts to wire the streampipeline-backed streaming
-// handler (required for production OGA-303 behavior).
+// handler (required for production streaming behavior).
 func NewDefaultRuntime(profile *DomainAgentProfile, deps *RuntimeDeps, opts ...RuntimeOption) *DefaultRuntime {
 	return NewDefaultRuntimeWithPlanner(profile, deps, DefaultPlannerConfig(), opts...)
 }
@@ -260,7 +260,7 @@ func (rt *DefaultRuntime) HandleMessage(ctx context.Context, msg *A2AMessage) (*
 // handler is wired via WithMessageHandler: one-shot planning (PlanAndExecute)
 // over the user's message text via the Platform Gateway. A kit that wires
 // streampipeline.NewProactiveMessageHandler answers message/send with the ReAct
-// pipeline instead and never reaches this (OGA-1189).
+// pipeline instead and never reaches this.
 func (rt *DefaultRuntime) HandleReactive(ctx context.Context, msg *A2AMessage) (*A2AResponse, error) {
 	userText := ExtractText(msg.Params.Message.Parts)
 	if userText == "" {
@@ -309,20 +309,19 @@ func (rt *DefaultRuntime) handleProactiveFallback(ctx context.Context, msg *A2AM
 
 // HandleStream processes a streaming A2A message/stream request.
 //
-// OGA-303: this method delegates to the shared streampipeline orchestrator,
+// This method delegates to the shared streampipeline orchestrator,
 // which emits the canonical event sequence (reasoning → plan → per-step
 // tool_call/tool_result/citation → token-streamed artifact → consolidated
 // citation → status). This is the agent's REACTIVE surface (interactive chat
 // + the [Investigate] follow-up), so it always uses LLMToolPlanner — identical
 // to the platform Knowledge Agent. The proactive grounding strategy is NOT
 // used here; it is consumed only by the proactive message handler
-// (NewProactiveMessageHandler → runProactiveReasoning). See OGA-348.
+// (NewProactiveMessageHandler → runProactiveReasoning).
 //
 // This is implemented inline rather than as a direct streampipeline import
 // because that would create an import cycle (the agent package's streampipeline
 // subpackage already imports back to agent for shared types). Production
-// wiring uses cmd/agent-runtime/main.go to construct DefaultRuntime which
-// then routes here.
+// wiring constructs DefaultRuntime, which then routes here.
 func (rt *DefaultRuntime) HandleStream(ctx context.Context, msg *A2AMessage, stream StreamWriter) error {
 	if msg.Params == nil || msg.Params.Message == nil {
 		return fmt.Errorf("message params required")
@@ -333,8 +332,8 @@ func (rt *DefaultRuntime) HandleStream(ctx context.Context, msg *A2AMessage, str
 		return fmt.Errorf("message contains no text content")
 	}
 
-	// rt.streamHandler is wired by cmd/agent-runtime/main.go (or kit
-	// sidecar main.go) to a streampipeline-backed handler. When unset
+	// rt.streamHandler is wired by the agent's main (the platform's or a kit
+	// sidecar's) to a streampipeline-backed handler. When unset
 	// (e.g., minimal test fixtures), fall back to a degraded sync path
 	// that emits one artifact event with the full LLM answer.
 	if rt.streamHandler != nil {
@@ -345,7 +344,7 @@ func (rt *DefaultRuntime) HandleStream(ctx context.Context, msg *A2AMessage, str
 }
 
 // handleStreamFallback is the degraded sync path used when no streamHandler
-// is wired. Mirrors the pre-OGA-303 3-event behavior so unit tests of the
+// is wired. Mirrors the earlier 3-event behavior so unit tests of the
 // runtime that don't construct a full streampipeline still work.
 func (rt *DefaultRuntime) handleStreamFallback(ctx context.Context, userText string, stream StreamWriter) error {
 	// Working status

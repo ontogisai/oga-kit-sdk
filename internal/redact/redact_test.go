@@ -85,7 +85,7 @@ func quoted(summary string) int {
 
 func TestErrorBody_DefaultsToMaxQuotedBody(t *testing.T) {
 	// The platform's ceiling for a body quoted in an error is 512 bytes or
-	// less (tenant-data-privacy §3, OGA-1036). Raising it is a policy change.
+	// less. Raising it is a policy change.
 	if MaxQuotedBody > 512 {
 		t.Fatalf("MaxQuotedBody = %d, above the 512-byte ceiling", MaxQuotedBody)
 	}

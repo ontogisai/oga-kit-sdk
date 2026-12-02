@@ -12,9 +12,9 @@ import (
 
 func sampleMeta() mcptools.ManifestMeta {
 	return mcptools.ManifestMeta{
-		Name:        "sample-tier3-tools",
+		Name:        "sample-kit-tools",
 		DisplayName: map[string]string{"en-US": "Sample Tools"},
-		Description: map[string]string{"en-US": "Sample Tier 3 tools"},
+		Description: map[string]string{"en-US": "Sample kit tools"},
 		Version:     "0.0.0-dev",
 		Tier:        3,
 		Domain:      "sample",
@@ -51,7 +51,7 @@ func goodTools() []mcptools.Tool {
 
 // TestRenderToolsManifest_RoundTripsThroughValidator renders a manifest and
 // confirms it passes the SDK validator (the same check the platform runs at
-// install/upload) — the core OGA-582 guarantee: what a kit declares in Go emits
+// install/upload) — the core guarantee: what a kit declares in Go emits
 // a manifest the platform accepts.
 func TestRenderToolsManifest_RoundTripsThroughValidator(t *testing.T) {
 	data, err := mcptools.RenderToolsManifest(goodTools(), sampleMeta())
@@ -70,8 +70,8 @@ func TestRenderToolsManifest_RoundTripsThroughValidator(t *testing.T) {
 	}
 }
 
-// TestRenderToolsManifest_RejectsObjectPropertyDescription is the OGA-582
-// regression at the emitter: a localized-object property description fails at
+// TestRenderToolsManifest_RejectsObjectPropertyDescription is the
+// regression guard at the emitter: a localized-object property description fails at
 // render/`go generate` time, never reaching a committed manifest.
 func TestRenderToolsManifest_RejectsObjectPropertyDescription(t *testing.T) {
 	tools := []mcptools.Tool{
@@ -120,8 +120,8 @@ func TestRenderToolsManifest_DuplicateName(t *testing.T) {
 }
 
 // TestRenderToolsManifest_RefusesCompositionThePlatformRefuses fails the render
-// when a tool's Composition names a tool the platform will not grant
-// (OGA-1121), with the platform's own error.
+// when a tool's Composition names a tool the platform will not grant,
+// with the platform's own error.
 func TestRenderToolsManifest_RefusesCompositionThePlatformRefuses(t *testing.T) {
 	for _, bad := range []string{"loader.complete", "kg_get_entities", "fm_other_tool"} {
 		tools := goodTools()

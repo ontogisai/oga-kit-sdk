@@ -11,11 +11,25 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// TestParse_BuiltEnvironmentKit_HasPolicies is a cross-repo regression
-// guard. It loads the in-tree oga-kit-built-environment manifest (sibling
-// directory under the workspace root) and asserts the SDK's new policies
-// schema accepts the kit's example block end-to-end. Skipped when the
-// sibling repo is not present (e.g., on CI without a multi-repo checkout).
+// kitCheckoutEnv names a directory holding a kit checkout (its manifest.yaml at
+// the root). The tests in this file run against that kit and are skipped when
+// the variable is unset, as on CI.
+const kitCheckoutEnv = "KIT_SDK_TEST_KIT_DIR"
+
+// kitCheckoutDir returns the kit checkout to test against, or skips the test.
+func kitCheckoutDir(t *testing.T) string {
+	t.Helper()
+	dir := os.Getenv(kitCheckoutEnv)
+	if dir == "" {
+		t.Skipf("%s not set: no kit checkout to test against", kitCheckoutEnv)
+	}
+	return dir
+}
+
+// TestParse_KitCheckout_HasPolicies is a cross-repo regression guard. It
+// loads the manifest of the kit checkout named by KIT_SDK_TEST_KIT_DIR and
+// asserts the SDK's policies schema accepts the kit's policies block
+// end-to-end. Skipped when the variable is unset (e.g., on CI).
 //
 // The SDK still has a few known schema gaps relative to the kit (license,
 // keywords, target_verticals, loaders) that show up as KnownFields(true)
@@ -26,11 +40,11 @@ import (
 //
 // When the SDK schema closes the rest of the gaps, this test should
 // switch to plain ParseFile + Validate.
-func TestParse_BuiltEnvironmentKit_HasPolicies(t *testing.T) {
-	const path = "../../oga-kit-built-environment/manifest.yaml"
-	data, err := os.ReadFile(path)
+func TestParse_KitCheckout_HasPolicies(t *testing.T) {
+	path := filepath.Join(kitCheckoutDir(t), "manifest.yaml")
+	data, err := os.ReadFile(path) // nosemgrep: gosec.G304-1 -- a test-only path from the developer's environment
 	if err != nil {
-		t.Skipf("oga-kit-built-environment not present at %s: %v", path, err)
+		t.Fatalf("read the kit manifest at %s: %v", path, err)
 	}
 
 	// Step 1 — strict parse: confirm the parser does not list `policies` as
@@ -51,7 +65,7 @@ func TestParse_BuiltEnvironmentKit_HasPolicies(t *testing.T) {
 				"keywords":            true,
 				"target_verticals":    true,
 				"loaders":             true,
-				"ingestion_templates": true, // transitional: kit migrates to source_connectors in OGA-437
+				"ingestion_templates": true, // transitional: replaced by source_connectors
 			}
 			for _, line := range typeErr.Errors {
 				if strings.Contains(line, "field policies not found") {
@@ -80,36 +94,27 @@ func TestParse_BuiltEnvironmentKit_HasPolicies(t *testing.T) {
 		t.Fatalf("lenient decode: %v", err)
 	}
 	if got := len(lenient.Spec.Policies); got < 1 {
-		t.Fatalf("expected built-environment kit to ship at least one example policy, got %d", got)
+		t.Fatalf("expected the kit to ship at least one policy, got %d", got)
 	}
 	if err := validateKitPolicies(lenient.Spec.Policies); err != nil {
 		t.Fatalf("validateKitPolicies rejected the kit's policies block: %v", err)
 	}
 }
 
-// TestValidate_BuiltEnvironmentKit_OntologyPropertyTypes is a cross-repo
-// regression guard for OGA-569. It loads the in-tree oga-kit-built-environment
-// kit (sibling directory under the workspace root) and asserts every property
-// type declared across its ontology + extension files is representable by the
-// platform — i.e. the SDK's SupportedPropertyType set covers the flagship
-// kit's full vocabulary (float64, enum, string_array, decimal, geo_polygon,
-// ...). Skipped when the sibling repo is not present (CI without a multi-repo
-// checkout).
-//
-// This is the SDK-side proof that ValidateOntologyFile accepts the flagship
-// kit; the kit repo carries the companion CI test that runs the same validator
-// as its own gate (matching TestOntologyYAMLs_NoShortFormLocaleKeys).
-func TestValidate_BuiltEnvironmentKit_OntologyPropertyTypes(t *testing.T) {
-	const kitRoot = "../../oga-kit-built-environment"
+// TestValidate_KitCheckout_OntologyPropertyTypes is a cross-repo regression
+// guard. It loads the kit checkout named by KIT_SDK_TEST_KIT_DIR and asserts
+// every property type declared across its ontology + extension files is
+// representable by the platform — i.e. the SDK's SupportedPropertyType set
+// covers the kit's full vocabulary (float64, enum, string_array, decimal,
+// geo_polygon, ...). Skipped when the variable is unset (e.g., on CI).
+func TestValidate_KitCheckout_OntologyPropertyTypes(t *testing.T) {
+	kitRoot := kitCheckoutDir(t)
 	manifestPath := filepath.Join(kitRoot, "manifest.yaml")
-	// kitRoot is a compile-time const and this is a test-only sibling-repo fixture
-	// read, so no untrusted input reaches the call. The semgrep G304 rule treats
-	// filepath.Join as an unconditional taint source and so flags even all-constant
-	// paths; real gosec does const propagation and does not flag this line. The
-	// suppression must sit on the sink line and is rule-scoped on purpose.
+	// A test-only path from the developer's environment. The suppression must
+	// sit on the sink line and is rule-scoped on purpose.
 	data, err := os.ReadFile(manifestPath) // nosemgrep: gosec.G304-1
 	if err != nil {
-		t.Skipf("oga-kit-built-environment not present at %s: %v", manifestPath, err)
+		t.Fatalf("read the kit manifest at %s: %v", manifestPath, err)
 	}
 
 	// Lenient decode to reach spec.ontology_files + spec.extension_files
@@ -124,13 +129,13 @@ func TestValidate_BuiltEnvironmentKit_OntologyPropertyTypes(t *testing.T) {
 	refs := append([]string{}, m.Spec.OntologyFiles...)
 	refs = append(refs, m.Spec.ExtensionFiles...)
 	if len(refs) == 0 {
-		t.Fatal("expected the built-environment kit to declare ontology_files/extension_files")
+		t.Fatal("expected the kit to declare ontology_files/extension_files")
 	}
 	for _, ref := range refs {
 		ref := ref
 		t.Run(ref, func(t *testing.T) {
 			if err := ValidateOntologyFilePath(filepath.Join(kitRoot, ref)); err != nil {
-				t.Errorf("built-environment ontology file %s has an unrepresentable property type "+
+				t.Errorf("ontology file %s has an unrepresentable property type "+
 					"(SDK supported-set gap vs the platform table?): %v", ref, err)
 			}
 		})

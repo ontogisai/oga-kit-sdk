@@ -6,7 +6,7 @@ import (
 )
 
 // noProgress decides whether the ReAct loop should stop early before executing
-// the next step (OGA-419, Property 3 — termination). Two conditions:
+// the next step (Property 3 — termination). Two conditions:
 //
 //  1. Duplicate action: the planner proposed a (tool, arguments) pair identical
 //     to one it already executed this run. Repeating the same call cannot yield

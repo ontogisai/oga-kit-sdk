@@ -124,7 +124,7 @@ func TestRuntime_HealthAndReady(t *testing.T) {
 	}
 }
 
-// A tool's handler is held to its own Composition (OGA-1121): its gateway call
+// A tool's handler is held to its own Composition: its gateway call
 // to a composed tool is sent, one to any other tool fails as an isError result
 // and is never sent, even when another tool of the same sidecar composes it.
 func TestRuntime_HandlerHeldToItsComposition(t *testing.T) {

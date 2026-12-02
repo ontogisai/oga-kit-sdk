@@ -78,7 +78,7 @@ func TestValidateAndUnmarshal(t *testing.T) {
 }
 
 // TestRunSyncWithUsage_AggregatesUsage verifies the proactive-path entry point
-// returns the per-request token aggregate (OGA-420 Gap 4). A no-step plan goes
+// returns the per-request token aggregate. A no-step plan goes
 // straight to assembly; the fake reports usage on the assembly stream, so the
 // aggregate equals that usage and is available.
 func TestRunSyncWithUsage_AggregatesUsage(t *testing.T) {

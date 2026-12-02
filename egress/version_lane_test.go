@@ -9,10 +9,9 @@ import (
 )
 
 // platformVersionedRequestJSON is the request shape with the version stamp
-// (kg-egress-sync D11), RECONCILED like platformResolvedRefsRequestJSON: the
-// platform holds the same bytes in its internal/egress wire golden test and
-// asserts that marshalling its own SyncRequest produces them (OGA-1114 adds that
-// side). Keep the two copies identical.
+// RECONCILED like platformResolvedRefsRequestJSON: the
+// platform holds the same bytes in its own wire golden test and asserts that
+// marshalling its own SyncRequest produces them. Keep the two copies identical.
 //
 // Two entities: one stamped, one the platform could not stamp, whose field is
 // OMITTED rather than sent as zero values a component would read as a real, very

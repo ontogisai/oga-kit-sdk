@@ -9,7 +9,7 @@ const validToolDefs = `
 api_version: ontogis.ai/v1
 kind: MCPToolDefinitions
 metadata:
-  name: example-tier3-tools
+  name: example-kit-tools
 spec:
   sidecar:
     image: ghcr.io/ontogisai/example/tools-mcp:0.0.0-dev
@@ -44,8 +44,8 @@ func TestParseToolDefinitions_Valid(t *testing.T) {
 	}
 }
 
-// TestParseToolDefinitions_RejectsObjectPropertyDescription is the OGA-582
-// regression: a property-level description declared as a localized object
+// TestParseToolDefinitions_RejectsObjectPropertyDescription is the
+// regression guard: a property-level description declared as a localized object
 // (`{ en-US: "..." }`) must be rejected at author time, not silently dropped at
 // catalog registration.
 func TestParseToolDefinitions_RejectsObjectPropertyDescription(t *testing.T) {
@@ -53,7 +53,7 @@ func TestParseToolDefinitions_RejectsObjectPropertyDescription(t *testing.T) {
 api_version: ontogis.ai/v1
 kind: MCPToolDefinitions
 metadata:
-  name: example-tier3-tools
+  name: example-kit-tools
 spec:
   tools:
     - name: fm_get_building_overview
@@ -83,7 +83,7 @@ func TestParseToolDefinitions_RejectsObjectDescriptionInArrayItems(t *testing.T)
 api_version: ontogis.ai/v1
 kind: MCPToolDefinitions
 metadata:
-  name: example-tier3-tools
+  name: example-kit-tools
 spec:
   tools:
     - name: fm_get_zone_sensors
@@ -116,7 +116,7 @@ func TestParseToolDefinitions_AllowsLocalizedToolLevelDescription(t *testing.T) 
 api_version: ontogis.ai/v1
 kind: MCPToolDefinitions
 metadata:
-  name: example-tier3-tools
+  name: example-kit-tools
 spec:
   tools:
     - name: fm_get_equipment_status
@@ -152,7 +152,7 @@ func TestParseToolDefinitions_EmptyToolListValid(t *testing.T) {
 api_version: ontogis.ai/v1
 kind: MCPToolDefinitions
 metadata:
-  name: example-tier3-tools
+  name: example-kit-tools
 spec:
   tools: []
 `

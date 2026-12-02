@@ -8,27 +8,27 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Tool-definitions (tier3-tools.yaml) parsing + validation.
+// Tool-definitions file parsing + validation.
 //
 // A kit's MCP tool server sidecar advertises its tools through a tool-
 // definitions file listed under manifest spec.tools[]. The platform parses
 // this file at install time to (a) deploy the sidecar declared in spec.sidecar
 // and (b) register spec.tools[] in the MCP catalog. This SDK type + validator
-// mirrors the platform's internal/domainkit tool validation field-for-field so
+// mirrors the platform's tool validation field-for-field so
 // a kit author gets the SAME field-level error locally (in `go test`) that the
 // platform would raise at install/upload time — closing the class of bugs where
-// a malformed tool schema only surfaces when a customer uploads the bundle
-// (OGA-582). It is the tool-file peer of manifest.Validate.
+// a malformed tool schema only surfaces when a customer uploads the bundle.
+// It is the tool-file peer of manifest.Validate.
 
 // maxToolNameLength is the maximum allowed length for a tool name. Mirrors the
-// platform's internal/domainkit.maxToolNameLength.
+// platform's limit.
 const maxToolNameLength = 64
 
 // ToolDefinitionsKind is the required `kind` of a tool-definitions file.
 const ToolDefinitionsKind = "MCPToolDefinitions"
 
-// ToolDefinitionsFile is the top-level structure of a tier3-tools.yaml file.
-// Mirrors the platform's internal/domainkit.ToolDefinitionsFile.
+// ToolDefinitionsFile is the top-level structure of a tool-definitions file.
+// Mirrors the platform's own type.
 type ToolDefinitionsFile struct {
 	APIVersion string                  `yaml:"api_version" json:"api_version"`
 	Kind       string                  `yaml:"kind" json:"kind"`
@@ -53,7 +53,7 @@ type ToolDefinitionsSpec struct {
 }
 
 // ToolDefinitionYAML is a single MCP tool definition. Mirrors the platform's
-// internal/domainkit.ToolDefinitionYAML.
+// own type.
 type ToolDefinitionYAML struct {
 	// Name is the tool's unique identifier (<= 64 chars, unique within the file).
 	Name string `yaml:"name" json:"name"`
@@ -76,21 +76,21 @@ type ToolDefinitionYAML struct {
 
 	// CompositionReference lists the platform tools (kg_*) the sidecar handler
 	// calls through the Platform Gateway. The union over a file's tools is the
-	// MCP server sidecar's tool grant: the gateway refuses it any other tool
-	// (OGA-1121). Only platform tools may be named (ValidateCompositionReference).
+	// MCP server sidecar's tool grant: the gateway refuses it any other tool.
+	// Only platform tools may be named (ValidateCompositionReference).
 	CompositionReference []string `yaml:"composition_reference,omitempty" json:"composition_reference,omitempty"`
 }
 
-// ParseToolDefinitions parses and validates a tier3-tools.yaml document. It
-// enforces the SAME rules as the platform's internal/domainkit.ParseToolDefinitions:
+// ParseToolDefinitions parses and validates a tool-definitions document. It
+// enforces the SAME rules as the platform's upload and install check:
 //   - kind must be "MCPToolDefinitions"
 //   - tool names are non-empty, unique, and <= 64 characters
 //   - each tool has a non-empty description in at least one locale
 //   - input_schema is structurally valid JSON Schema (has a valid "type"), and
 //     every `description` within it (recursively) is a plain string, never a
-//     localized object (OGA-582)
+//     localized object
 //   - every composition_reference name is a platform tool, never a loader
-//     operation (OGA-1121; the platform applies it at upload and install,
+//     operation (the platform applies it at upload and install,
 //     returning a *ToolGrantError here)
 //
 // An empty tool list is valid (returns nil, nil). Returns the parsed tools so a
@@ -152,7 +152,7 @@ func ParseToolDefinitions(data []byte) ([]*ToolDefinitionYAML, error) {
 	return tools, nil
 }
 
-// ParseToolDefinitionsFile reads and validates a tier3-tools.yaml from a path.
+// ParseToolDefinitionsFile reads and validates a tool-definitions file from a path.
 func ParseToolDefinitionsFile(path string) ([]*ToolDefinitionYAML, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -169,7 +169,7 @@ func ParseToolDefinitionsFile(path string) ([]*ToolDefinitionYAML, error) {
 // ValidateToolInputSchema performs structural validation of a tool's JSON
 // Schema: it requires a valid "type", requires "properties" (when present) to
 // be an object, and requires every "description" (at any depth) to be a plain
-// string. Mirrors the platform's internal/domainkit.validateInputSchema.
+// string. Mirrors the platform's check.
 func ValidateToolInputSchema(toolName string, schema map[string]any) error {
 	if schema == nil {
 		return fmt.Errorf("tool %q has nil input_schema", toolName)
@@ -201,8 +201,8 @@ func ValidateToolInputSchema(toolName string, schema map[string]any) error {
 	// A property-level `description` declared as a localized object
 	// (`{ en-US: "..." }`) unmarshals cleanly as YAML but is rejected by the
 	// platform's JSON Schema decode target (its Description field is a string),
-	// silently dropping the sidecar's entire tool set at catalog registration
-	// (OGA-582). JSON Schema property descriptions are NOT localizable — reject
+	// silently dropping the sidecar's entire tool set at catalog registration.
+	// JSON Schema property descriptions are NOT localizable — reject
 	// a non-string description here, at author time.
 	return validateToolSchemaDescriptions(toolName, "input_schema", schema)
 }
@@ -210,7 +210,7 @@ func ValidateToolInputSchema(toolName string, schema map[string]any) error {
 // validateToolSchemaDescriptions recursively verifies that every `description`
 // field in a JSON Schema node is a string, descending into `properties` and
 // `items` (single-schema and tuple forms). Mirrors the platform's
-// internal/domainkit.validateSchemaDescriptions.
+// check.
 func validateToolSchemaDescriptions(toolName, path string, node map[string]any) error {
 	if desc, ok := node["description"]; ok {
 		if _, isString := desc.(string); !isString {

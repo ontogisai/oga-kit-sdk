@@ -50,9 +50,8 @@ func ParseOntologyFile(data []byte) (*OntologyFileDoc, error) {
 
 // ValidateOntologyFile parses an ontology/extension YAML file and fails closed
 // on the FIRST entity/relationship property whose declared type the platform
-// cannot represent (OGA-569). It is the local mirror of the platform's
-// install/upload-time check (oga-platform
-// internal/domainkit.ValidateOntologyPropertyTypes): a kit author who runs
+// cannot represent. It is the local mirror of the platform's
+// install/upload-time check: a kit author who runs
 // this in their build/CI gets the same rejection they would hit at install,
 // instead of shipping a kit whose numeric/geo/enum/array fields silently
 // become strings.

@@ -10,7 +10,7 @@ func TestParse_ValidManifest(t *testing.T) {
 api_version: ontogis.ai/v1
 kind: DomainKitManifest
 metadata:
-  name: built-environment
+  name: example-kit
   version: "1.0.0"
   display_name:
     en-US: "Built Environment"
@@ -25,7 +25,7 @@ spec:
   agent_profiles:
     - agents/fm-operations.yaml
   tools:
-    - tools/tier3-tools.yaml
+    - tools/kit-tools.yaml
 `
 	m, err := Parse(strings.NewReader(input))
 	if err != nil {
@@ -38,8 +38,8 @@ spec:
 	if m.Kind != "DomainKitManifest" {
 		t.Errorf("Kind = %q, want %q", m.Kind, "DomainKitManifest")
 	}
-	if m.Metadata.Name != "built-environment" {
-		t.Errorf("Metadata.Name = %q, want %q", m.Metadata.Name, "built-environment")
+	if m.Metadata.Name != "example-kit" {
+		t.Errorf("Metadata.Name = %q, want %q", m.Metadata.Name, "example-kit")
 	}
 	if m.Metadata.Version != "1.0.0" {
 		t.Errorf("Metadata.Version = %q, want %q", m.Metadata.Version, "1.0.0")
@@ -142,7 +142,7 @@ func TestParse_PromptFragments(t *testing.T) {
 api_version: ontogis.ai/v1
 kind: DomainKitManifest
 metadata:
-  name: built-environment
+  name: example-kit
   version: "1.0.0"
 spec:
   platform_version: ">=1.0.0"
@@ -293,7 +293,7 @@ func TestIsValidPromptFragmentTarget(t *testing.T) {
 	}
 }
 
-// TestValidate_RejectsShortFormLocaleKeys verifies the OGA-51 contract:
+// TestValidate_RejectsShortFormLocaleKeys verifies the contract:
 // kit manifests MUST use full BCP-47 locale tags (en-US, vi-VN). Short
 // forms (en, vi) are silently routed by the platform's matcher at
 // runtime, but a manifest is a declarative artifact — kit authors must
@@ -483,7 +483,7 @@ func TestParse_KitPolicies(t *testing.T) {
 api_version: ontogis.ai/v1
 kind: DomainKitManifest
 metadata:
-  name: built-environment
+  name: example-kit
   version: "1.0.0"
 spec:
   platform_version: ">=1.0.0"
@@ -550,7 +550,7 @@ spec:
 // unique within the kit.
 //
 // Error messages are checked verbatim against the platform's
-// internal/domainkit.validateKitPolicies wording so kit authors get
+// policy validation wording so kit authors get
 // identical feedback whether they fail SDK Validate locally or fail at
 // install time on a tenant's platform.
 func TestValidate_KitPolicies_MissingFields(t *testing.T) {
@@ -846,7 +846,7 @@ func TestParse_ModelingDefaultsTyped(t *testing.T) {
 api_version: ontogis.ai/v1
 kind: DomainKitManifest
 metadata:
-  name: built-environment
+  name: example-kit
   version: "1.0.0"
 spec:
   platform_version: ">=1.0.0"

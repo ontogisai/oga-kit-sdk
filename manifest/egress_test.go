@@ -6,7 +6,7 @@ import (
 )
 
 // outEdges builds outbound owner-edge declarations — the shorthand form, and what
-// every entry in these tests meant before direction existed (OGA-836). Written as
+// every entry in these tests meant before direction existed. Written as
 // a helper rather than inline literals so a test that cares about direction states
 // it explicitly, and the rest visibly do not.
 func outEdges(names ...string) []ParentEdgeSpec {
@@ -18,7 +18,7 @@ func outEdges(names ...string) []ParentEdgeSpec {
 }
 
 // egressManifestYAML is the block a kit author writes for an egress component.
-// Before OGA-810 this exact input was REJECTED at parse time — manifest.Parse
+// In earlier releases this exact input was REJECTED at parse time — manifest.Parse
 // sets KnownFields(true), so an unknown spec.egress_syncs was a hard error and an
 // author could not lint an egress manifest locally at all.
 const egressManifestYAML = `api_version: ontogis.ai/v1
@@ -86,7 +86,7 @@ func TestParse_EgressSyncsBlock(t *testing.T) {
 		}
 	}
 	// The scalar shorthand parses to one entry defaulting to OUTBOUND — this is the
-	// behavior-preservation check for OGA-836: the YAML above is byte-identical to
+	// behavior-preservation check: the YAML above is byte-identical to
 	// what a kit wrote before direction existed, and it must still mean out(hasPart).
 	if got := e.EntitiesSync[1].ParentEdges; len(got) != 1 || got[0].Edge != "hasPart" {
 		t.Errorf("entities_sync[1].parent_edges = %v, want one entry for hasPart", got)
@@ -123,7 +123,7 @@ func TestParse_EgressSyncsBlock(t *testing.T) {
 }
 
 func TestEgress_EffectiveImagePrecedence(t *testing.T) {
-	// container.image is canonical (OGA-637).
+	// container.image is canonical.
 	both := EgressSyncSpec{
 		Image:     "ghcr.io/x/legacy@sha256:aaa",
 		Container: SidecarContainerSpec{Image: "ghcr.io/x/canonical@sha256:bbb"},
@@ -181,7 +181,7 @@ func TestEgress_EntityTypeNamesSkipsEmpty(t *testing.T) {
 	}
 }
 
-// The validator mirrors the platform's domainkit.validateEgressSpecStructure, so
+// The validator mirrors the platform's structural egress checks, so
 // an author sees the same rejection locally that the installer raises as
 // OGA-EGRS-VAL-1002.
 func TestValidateEgressSyncs(t *testing.T) {
@@ -424,7 +424,7 @@ func TestValidateEgressSyncs_AcceptsAddressableAndAbsentParentEdges(t *testing.T
 	}
 }
 
-// sanitizeEdgeName must agree with the platform's ingestion.sanitizeLocalName,
+// sanitizeEdgeName must agree with the platform's type-name sanitizer,
 // since the suggestion it produces is only actionable if it names the type the
 // platform actually materialized.
 func TestSanitizeEdgeName_MatchesPlatformSanitizer(t *testing.T) {
@@ -528,7 +528,7 @@ func TestValidateEgressSyncs_DigestColonIsNotAClassIDColon(t *testing.T) {
 	}
 }
 
-// ─── Owner-edge direction (OGA-836) ─────────────────────────────────────────
+// ─── Owner-edge direction ─────────────────────────────────────────
 //
 // Direction exists because an owner edge is not always stored child-to-parent. A
 // loader that normalizes inverse predicates to one canonical edge decides the
@@ -721,7 +721,7 @@ func TestValidateEgressSyncs_InboundDirection(t *testing.T) {
 // containment axis, so two declared edges leave a row's depth undefined and there
 // is no non-arbitrary way to pick the axis. The platform's installer already
 // rejected this; the SDK did not, so a kit author got a local pass and an install
-// failure (parity fix found while implementing OGA-836).
+// failure (a parity fix).
 func TestValidateEgressSyncs_RejectsHierarchicalWithSeveralEdges(t *testing.T) {
 	e := EgressSyncSpec{
 		Name: "example-sync", ExternalSystem: "ext-system",
@@ -838,7 +838,7 @@ func TestParentEdgeNames(t *testing.T) {
 	_ = empty
 }
 
-// --- Ontology-type catalog lane (OGA-845) ---
+// --- Ontology-type catalog lane ---
 
 // ontologyLaneManifestYAML is what a kit author writes for a component with BOTH
 // lanes. It is the worked shape from the design: one anchor whose external target
@@ -919,7 +919,7 @@ func TestParse_OntologySyncLane(t *testing.T) {
 }
 
 // The two lanes are INDEPENDENT: a component may declare entities only, which is
-// every pre-OGA-845 kit, and must keep working unchanged.
+// every kit written before the ontology lane existed, and must keep working unchanged.
 func TestParse_EntitiesLaneWithoutOntologyLane(t *testing.T) {
 	m, err := Parse(strings.NewReader(egressManifestYAML))
 	if err != nil {
@@ -933,7 +933,7 @@ func TestParse_EntitiesLaneWithoutOntologyLane(t *testing.T) {
 	}
 }
 
-// The RENAME is the reason this work item is breaking, and this is the test that
+// The RENAME is the reason this change is breaking, and this is the test that
 // proves the break is loud.
 //
 // A kit that keeps writing `entity_types` must be REJECTED at parse time, not
@@ -1118,8 +1118,8 @@ func validEgressSpecForRelationshipLane() EgressSyncSpec {
 }
 
 // A well-formed relationships_sync declaration, including two entries sharing a
-// predicate but scoped to different endpoint pairs (the exact shape OGA-875's
-// design requires for `feeds`), passes.
+// predicate but scoped to different endpoint pairs (the exact shape
+// a `feeds` sync needs), passes.
 func TestValidateEgressSyncs_RelationshipSyncAccepted(t *testing.T) {
 	e := validEgressSpecForRelationshipLane()
 	if err := validateEgressSyncs([]EgressSyncSpec{e}); err != nil {
@@ -1192,8 +1192,7 @@ func TestValidateEgressSyncs_RelationshipSyncSamePredicateDifferentTargetIsNotAD
 }
 
 // An endpoint type must be one of the component's own entities_sync names,
-// compared exactly, matching the platform's install check (OGA-EGRS-VAL-1011,
-// OGA-1145) and its run plan, which narrows a run by these names.
+// compared exactly, matching the platform's install check (OGA-EGRS-VAL-1011) and its run plan, which narrows a run by these names.
 func TestValidateEgressSyncs_RelationshipSyncEndpointMustBeADeclaredEntityType(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -1257,7 +1256,7 @@ func TestEgressSyncSpec_RelationshipEntityTypesAbsentIsNil(t *testing.T) {
 	}
 }
 
-// OGA-941: the withdrawal block parses through the strict decoder, and an
+// The withdrawal block parses through the strict decoder, and an
 // omitted block means no withdrawal.
 func TestParse_EgressWithdrawalBlock(t *testing.T) {
 	withBlock := strings.Replace(egressManifestYAML,

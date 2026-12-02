@@ -10,7 +10,7 @@ import (
 )
 
 // LLMToolPlanner implements Planner by asking the LLM for the SINGLE next action
-// each turn, given the full observation transcript (OGA-419). It is the core
+// each turn, given the full observation transcript. It is the core
 // ReAct planner used by the platform's Knowledge Agent, by domain agents'
 // reactive chat / Investigate paths, and (seeded with grounding hints) by the
 // proactive proposal path.
@@ -84,7 +84,7 @@ func (p *LLMToolPlanner) Next(ctx context.Context, st *PlanState) (*Decision, er
 // planner-facing advisory hint shape. Arguments are intentionally NOT carried:
 // they may contain proactive {placeholder} tokens, and under ReAct the model
 // derives concrete arguments from SeedFacts + observations. The tool name,
-// rationale, and strongly-advised flag are the useful guidance (OGA-419).
+// rationale, and strongly-advised flag are the useful guidance.
 func groundingHints(steps []agent.GroundingStep) []agent.GroundingHint {
 	if len(steps) == 0 {
 		return nil

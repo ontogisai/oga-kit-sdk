@@ -34,7 +34,7 @@ type PlatformGatewayClient struct {
 
 // NewPlatformGatewayClient creates a gateway client with no token. Wire one
 // with SetTokenProvider, or use NewClientFromEnv, which does it from the
-// Sidecar-Manager-injected environment.
+// environment the platform sets on the sidecar.
 func NewPlatformGatewayClient(baseURL, tenantID string) *PlatformGatewayClient {
 	return &PlatformGatewayClient{
 		baseURL:  strings.TrimRight(baseURL, "/"),
@@ -58,12 +58,11 @@ func (c *PlatformGatewayClient) SetTokenProvider(provider func() string) {
 // Returns a ToolError (which implements error) when the tool returns a structured
 // error response, allowing callers to inspect the error code, category, and details.
 // The structured error is decoded from the gateway's answer as read (up to
-// 64 KiB), not from the error text, which quotes at most 512 bytes of it
-// (OGA-1136).
+// 64 KiB), not from the error text, which quotes at most 512 bytes of it.
 //
 // Inside a kit MCP tool handler (ctx from mcptools), a tool outside the running
 // tool's Composition is refused locally with a *CompositionError and no request
-// is sent (OGA-1121).
+// is sent.
 func (c *PlatformGatewayClient) CallTool(ctx context.Context, tool string, params any) (json.RawMessage, error) {
 	if err := checkComposition(ctx, tool); err != nil {
 		return nil, err
@@ -85,7 +84,7 @@ func (c *PlatformGatewayClient) CallTool(ctx context.Context, tool string, param
 }
 
 // ToolSchema describes a single MCP tool discovered via the Platform Access
-// Gateway's tool-discovery endpoint (OGA-431). InputSchema is the tool's JSON
+// Gateway's tool-discovery endpoint. InputSchema is the tool's JSON
 // Schema carried verbatim so the ReAct planner can render an argument summary
 // (names + types, required marked) and the LLM emits correct arguments instead
 // of guessing parameter names. Kept in the gateway package (not agent) so the
@@ -95,7 +94,7 @@ type ToolSchema struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
 	InputSchema json.RawMessage `json:"inputSchema"`
-	// Mutates marks a state-changing tool (OGA-446). Carried from the platform
+	// Mutates marks a state-changing tool. Carried from the platform
 	// tools/list so the ReAct planner's confirm-before-write gate sees the
 	// authoritative flag instead of relying on a tool-name heuristic. Pointer so
 	// "absent" (nil → heuristic) is distinct from an explicit false (read).
@@ -108,7 +107,7 @@ type toolsListResponse struct {
 }
 
 // ListTools discovers the MCP tools the authenticated agent is allowed to call,
-// returning each tool's name, description, and input schema (OGA-431). The
+// returning each tool's name, description, and input schema. The
 // gateway filters the result to the agent's tool allowlist, so the returned set
 // is exactly what the agent may attempt. Used by the SDK ReAct planner to
 // render correct tool-argument summaries.
@@ -142,7 +141,7 @@ type ToolError struct {
 
 // Error implements the error interface. It quotes at most redact.MaxQuotedBody
 // (512) bytes of the platform's answer: up to 64 bytes of the code and up to
-// 448 of the message, trimmed (OGA-1036). A message that holds an S3-style XML
+// 448 of the message, trimmed. A message that holds an S3-style XML
 // error is replaced by that error's code and request id, because the rest of
 // such a body can echo the signed request. Message can carry a kit tool's own
 // error text, so log this, not the field.
@@ -175,7 +174,7 @@ func (e *ToolError) IsNotFound() bool {
 //
 // For an error this client returned, wrapped or not, it decodes the gateway's
 // answer as read (up to 64 KiB), so a structured error longer than the 512
-// bytes the error text quotes still decodes (OGA-1136). For any other error it
+// bytes the error text quotes still decodes. For any other error it
 // parses the text form "gateway error {status}: {json_body}", which holds the
 // whole answer only while that is at most 512 bytes.
 func ParseToolError(err error) *ToolError {
@@ -214,9 +213,9 @@ const (
 
 // gatewayHTTPError is a gateway answer with status 400 or more. Its text is
 // "gateway error {status}: {body}" with at most redact.MaxQuotedBody bytes of
-// the body (OGA-1036). body is the answer as read, up to maxErrorBodyRead, for
+// the body. body is the answer as read, up to maxErrorBodyRead, for
 // ParseToolError: decoding the capped text lost the structured error of every
-// answer over 512 bytes (OGA-1136). It is the upstream's text: log the error,
+// answer over 512 bytes. It is the upstream's text: log the error,
 // not body.
 type gatewayHTTPError struct {
 	status int
@@ -256,7 +255,7 @@ type ChatCompletionRequest struct {
 	Temperature *float64 `json:"temperature,omitempty"`
 
 	// StreamOptions tunes streaming behavior. Set IncludeUsage to ask the proxy
-	// to emit a final usage-bearing chunk (OGA-420) so streaming responses
+	// to emit a final usage-bearing chunk so streaming responses
 	// surface token counts instead of dropping them. Ignored when Stream is false.
 	StreamOptions *StreamOptions `json:"stream_options,omitempty"`
 }
@@ -391,7 +390,7 @@ type ChatChunk struct {
 	Choices []ChatChunkChoice `json:"choices"`
 
 	// Usage is populated only on the final chunk when the request set
-	// StreamOptions.IncludeUsage (OGA-420). Nil on content chunks.
+	// StreamOptions.IncludeUsage. Nil on content chunks.
 	Usage *Usage `json:"usage,omitempty"`
 }
 

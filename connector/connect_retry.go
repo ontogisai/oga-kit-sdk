@@ -1,6 +1,6 @@
 package connector
 
-// Background Connect retry (OGA-874). Symmetric with egress/connect_retry.go —
+// Background Connect retry. Symmetric with egress/connect_retry.go —
 // see that file for the full rationale; the short version:
 //
 // Binding the listener before Connect stopped a transient external outage from

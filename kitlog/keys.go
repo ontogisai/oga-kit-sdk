@@ -6,7 +6,7 @@ import "github.com/ontogisai/oga-kit-sdk/sidecarenv"
 // Referencing these constants (never a string literal) is what prevents field
 // drift across SDK packages and across the SDK↔platform boundary.
 const (
-	KeyTenantID       = "tenant_id"       // tenant slug, e.g. "tnt1" (OGA-289 canonical key)
+	KeyTenantID       = "tenant_id"       // tenant slug, e.g. "tnt1" (the tenant's identifier)
 	KeyKitID          = "kit_id"          // domain kit id
 	KeyComponent      = "component"       // this sidecar's own name (agent/mcp/loader/connector)
 	KeyRegistrationID = "registration_id" // AGENT_REGISTRATION_ID, "{tenant}.{name}"

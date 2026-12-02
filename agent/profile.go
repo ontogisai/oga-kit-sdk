@@ -28,7 +28,7 @@ type DomainAgentProfile struct {
 	// Category classifies the agent (e.g., "platform_addon", "customer_extension").
 	Category string `yaml:"category"`
 
-	// Domain is the vertical domain (e.g., "built-environment").
+	// Domain is the vertical domain (e.g., "example-domain").
 	Domain string `yaml:"domain"`
 
 	// Skills lists the agent's capabilities.
@@ -44,14 +44,13 @@ type DomainAgentProfile struct {
 	PBACBoundary *PBACBoundary `yaml:"pbac_boundary,omitempty"`
 
 	// EventSubscriptions lists the ontology entity types whose mutations wake
-	// this agent (matched against ingestion.resolved.{tenant}.{entity_type}).
+	// this agent (matched against the platform's resolved-entity events).
 	EventSubscriptions []EventSubscription `yaml:"event_subscriptions,omitempty"`
 
 	// ReactiveDelegation configures whether this agent's REACTIVE surface
 	// (interactive chat + the [Investigate] deep link) may delegate to other
 	// platform agents. Default opt-out: absent → the agent does not delegate.
 	// The proactive proposal path is never affected (palette purity, Property 5).
-	// See OGA-419.
 	ReactiveDelegation *ReactiveDelegationConfig `yaml:"reactive_delegation,omitempty"`
 }
 
@@ -65,7 +64,7 @@ type ReactiveDelegationConfig struct {
 	// own tools. Default false (opt-out). The downstream KA must be reachable at
 	// the gateway name "knowledge-agent" and PBAC level (a) must allow the call;
 	// otherwise the delegation degrades to a failed observation and the loop
-	// continues. See OGA-419 G3.
+	// continues.
 	KnowledgeAgent bool `yaml:"knowledge_agent,omitempty"`
 }
 
@@ -93,21 +92,20 @@ type ProactiveConfig struct {
 	// right tools. Empty/absent (the common case) → the planner prompt has no
 	// domain block, just the neutral JSON-mandating template. Composing the
 	// proposal-framed SystemPrompt into the planner caused the model to reply
-	// in prose instead of JSON, failing plan parsing (OGA-387).
+	// in prose instead of JSON, failing plan parsing.
 	PlanningContext string `yaml:"planning_context,omitempty"`
 
 	// GroundingStrategy is the optional declarative tool-call plan.
 	// When non-empty, DefaultRuntime.HandleStream uses GroundingStrategyPlanner
 	// (deterministic, no LLM planning call). When empty, falls back to
-	// LLMToolPlanner (dynamic per-request planning). See OGA-303.
+	// LLMToolPlanner (dynamic per-request planning).
 	GroundingStrategy []GroundingStep `yaml:"grounding_strategy,omitempty"`
 
 	// Actions is the declarative catalog of proactive actions this agent may
 	// propose. Each action is the contract between the reasoning LLM and the
 	// platform's execution + persistence layer. The reasoning LLM selects one
 	// action from the candidate catalog (or declines) — the catalog is offered
-	// as a discriminated decision schema, never a rule-based gate. See
-	// proactive-action-handling design "Action Schema". (OGA-317)
+	// as a discriminated decision schema, never a rule-based gate.
 	Actions []ActionDef `yaml:"actions,omitempty"`
 
 	// Routing is the primary delivery target for proposals this agent submits.
@@ -119,7 +117,7 @@ type ProactiveConfig struct {
 	// EscalationPolicy declares where a proposal escalates when no operator
 	// responds within Timeout, plus the notification hold window. Optional —
 	// when absent, proposals carry no escalation routing and rely on platform
-	// defaults. (OGA-317)
+	// defaults.
 	EscalationPolicy *EscalationPolicyDef `yaml:"escalation_policy,omitempty"`
 }
 
@@ -173,11 +171,11 @@ type PBACBoundary struct {
 }
 
 // EventSubscription declares an ontology entity type whose mutations wake this
-// agent. The Event Router matches proactive agents against
-// ingestion.resolved.{tenant}.{entity_type} events by exact EntityType; the
+// agent. The platform matches proactive agents against
+// its resolved-entity events by exact EntityType; the
 // optional On filter restricts to specific mutations. EntityType is validated
 // against the tenant's active ontology at kit-install time
-// (OGA-DKIT-VAL-1040). Replaces the legacy {topic, action} form (OGA-317 C4).
+// (OGA-DKIT-VAL-1040). Replaces the legacy {topic, action} form.
 type EventSubscription struct {
 	// EntityType is the ontology entity type whose mutations wake the agent
 	// (e.g., "EntityAnomalyEvent", "brick:Equipment"): the type's catalog name,

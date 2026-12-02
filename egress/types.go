@@ -7,7 +7,7 @@ import (
 )
 
 // Wire types for the egress HTTP contract. These mirror the platform's
-// internal/egress contract structs field-for-field, including every JSON tag —
+// egress contract structs field-for-field, including every JSON tag —
 // the two live in different repositories, so the tags ARE the contract. See
 // wire_golden_test.go for the drift guard.
 
@@ -204,7 +204,7 @@ type Entity struct {
 	// receives it either: the platform refuses reference_edges unless the
 	// component's change_delivery is off.
 	//
-	// Mirrors the platform's internal/egress.Entity.References.
+	// Mirrors the platform's entity references.
 	References map[string][]Reference `json:"references,omitempty"`
 
 	// TypeAncestry is this entity's type chain as the tenant's LIVE ontology
@@ -245,7 +245,7 @@ type Entity struct {
 	// describe the anchor; that lane expresses hierarchy through
 	// ParentRefs[OntologyParentRefKey].
 	//
-	// Mirrors the platform's internal/egress.Entity.TypeAncestry.
+	// Mirrors the platform's entity type_ancestry.
 	TypeAncestry []string `json:"type_ancestry,omitempty"`
 
 	// Version is the version of the knowledge-graph row this record was read
@@ -258,7 +258,7 @@ type Entity struct {
 	// Absent (nil) when the platform could not stamp the row, and on the ontology
 	// lane, whose type records carry no version. A nil stamp is never stale.
 	//
-	// Mirrors the platform's internal/egress.Entity.Version.
+	// Mirrors the platform's entity version.
 	Version *EntityVersion `json:"version,omitempty"`
 }
 
