@@ -209,9 +209,10 @@ func TestPipeline_PlanWithSteps(t *testing.T) {
 		agent.EventTypeCitation,  // per-step
 		agent.EventTypeReasoning, // "Assembling..."
 		agent.EventTypeArtifact,
-		agent.EventTypeArtifact, // 2 chunks
-		agent.EventTypeCitation, // consolidated
-		agent.EventTypeUsage,    // per-request aggregate
+		agent.EventTypeArtifact,        // 2 chunks
+		agent.EventTypeEvidenceSummary, // the answer's evidence check
+		agent.EventTypeCitation,        // consolidated
+		agent.EventTypeUsage,           // per-request aggregate
 		agent.EventTypeStatus,
 	}
 	if !sequenceMatches(types, want) {

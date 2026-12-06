@@ -56,6 +56,11 @@ const (
 	// per-request aggregate. Distinct event so usage never bloats the
 	// content payloads and consumers can meter cost without parsing prose.
 	EventTypeUsage EventType = "task/usage"
+	// EventTypeEvidenceSummary reports, once per answer, how the answer's
+	// quotations and figures compared with the tool results it was written
+	// from (see streampipeline.EvidenceCheck). It carries counts only, never
+	// text from the answer.
+	EventTypeEvidenceSummary EventType = "task/evidence_summary"
 )
 
 // Task lifecycle states emitted in StatusPayload.State.
@@ -363,6 +368,27 @@ type UsagePayload struct {
 	// counts are then zero and MUST NOT be read as "0 tokens" (no
 	// fabricated usage). True when the counts are real.
 	Available bool `json:"available"`
+}
+
+// EvidenceSummaryPayload is the payload of a task/evidence_summary event:
+// counts of what the check found in one answer. A quotation is quoted text of
+// at least four words; a short quote is shorter quoted text (a term, a title).
+type EvidenceSummaryPayload struct {
+	// Quotations is the number of quotations checked; QuotationsVerified of
+	// them were found in a tool result and kept, QuotationsUnverified were not
+	// and lost their quotation marks.
+	Quotations           int `json:"quotations"`
+	QuotationsVerified   int `json:"quotations_verified"`
+	QuotationsUnverified int `json:"quotations_unverified"`
+	// ShortQuotes is the number of short quotes checked; ShortQuotesUnquoted
+	// of them were not found and lost their quotation marks.
+	ShortQuotes         int `json:"short_quotes"`
+	ShortQuotesUnquoted int `json:"short_quotes_unquoted"`
+	// Figures is the number of figures checked; FiguresVerified read as a
+	// value of a tool result, FiguresUnverified did not and were labelled.
+	Figures           int `json:"figures"`
+	FiguresVerified   int `json:"figures_verified"`
+	FiguresUnverified int `json:"figures_unverified"`
 }
 
 // --- SpanTracker ---

@@ -171,6 +171,9 @@ func jsonInput(in Input, schema *jsonschema.Schema, retryHint string) Input {
 		b.WriteString("\nFix the output so it validates.")
 	}
 	in.AssemblyPrompt = b.String()
+	// The JSON-only answer is parsed, not shown: text the evidence check
+	// inserted would break it.
+	in.EvidenceCheck.Disabled = true
 	return in
 }
 

@@ -162,6 +162,11 @@ type Input struct {
 	// now confirmed. Empty on a fresh turn. Reactive-only (the proactive path
 	// never sets it, and its persona disables clarification entirely).
 	PendingConfirmation *agent.ClarificationPayload
+
+	// EvidenceCheck configures the check of the answer's quotations and
+	// figures against this turn's tool results. On by default; see
+	// EvidenceCheck. RunSync turns it off for its JSON-only answer.
+	EvidenceCheck EvidenceCheck
 }
 
 // AgentDelegation maps a planner palette tool name to a downstream agent the
@@ -665,6 +670,10 @@ func (p *Pipeline) streamAssembly(
 	var usage agent.TokenUsage
 	var usageAvail bool
 
+	// The answer's quotations and figures are checked against this turn's
+	// tool results as the answer streams (nil when the check is off).
+	checker := newEvidenceChecker(input.EvidenceCheck, results, input.Delegations)
+
 	// Try streaming first. Fall back to non-streaming on error.
 	if gw != nil {
 		req.Stream = true
@@ -675,6 +684,13 @@ func (p *Pipeline) streamAssembly(
 			anyContent := false
 			chunkCount := 0
 			artifactBytes := 0
+			emit := func(text string) {
+				if text == "" {
+					return
+				}
+				emitter.emitArtifact(asmSpan, text, !first)
+				first = false
+			}
 			for chunk := range tokenCh {
 				if asmCtx.Err() != nil {
 					break
@@ -687,14 +703,21 @@ func (p *Pipeline) streamAssembly(
 					if choice.Delta.Content == "" {
 						continue
 					}
-					emitter.emitArtifact(asmSpan, choice.Delta.Content, !first)
-					first = false
+					if checker != nil {
+						emit(checker.feed(choice.Delta.Content))
+					} else {
+						emit(choice.Delta.Content)
+					}
 					anyContent = true
 					chunkCount++
 					artifactBytes += len(choice.Delta.Content)
 				}
 			}
 			if anyContent {
+				if checker != nil {
+					emit(checker.close())
+					emitter.emitEvidenceSummary(asmSpan, rootSpan, checker.summary())
+				}
 				if traceEnabled() {
 					slog.InfoContext(ctx, "trace: stream-collect complete",
 						"actor", input.Actor.ID,
@@ -734,7 +757,13 @@ func (p *Pipeline) streamAssembly(
 			"artifact_bytes", len(answer),
 		)
 	}
+	if checker != nil {
+		answer = checker.feed(answer) + checker.close()
+	}
 	emitter.emitArtifact(asmSpan, answer, false)
+	if checker != nil {
+		emitter.emitEvidenceSummary(asmSpan, rootSpan, checker.summary())
+	}
 	if usageAvail {
 		emitter.emitUsage(asmSpan, rootSpan, agent.UsageRoleAssembly, -1, req.Model, usage, true)
 	}
@@ -1391,6 +1420,16 @@ func (e *eventEmitter) emitUsage(spanID, parentSpan, role string, turnIndex int,
 			Usage:     usage,
 			Available: available,
 		},
+	})
+}
+
+// emitEvidenceSummary emits the counts of the answer's evidence check.
+func (e *eventEmitter) emitEvidenceSummary(spanID, parentSpan string, sum agent.EvidenceSummaryPayload) {
+	e.emit(&agent.StreamEvent{
+		SpanID:       spanID,
+		ParentSpanID: parentSpan,
+		Type:         agent.EventTypeEvidenceSummary,
+		Payload:      &sum,
 	})
 }
 
