@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // evidence is what an answer's quotations and figures are checked against: the
@@ -297,17 +298,26 @@ func indexAtBoundaries(s, part string, from int, requireEnd bool) int {
 		}
 		at := from + i
 		end := at + len(part)
-		startOK := at == 0 || !isWordByte(s[at-1]) || !isWordByte(part[0])
-		endOK := !requireEnd || end == len(s) || !isWordByte(s[end]) || !isWordByte(part[len(part)-1])
+		startOK := at == 0 || !isWordRune(lastRune(s[:at])) || !isWordRune(firstRune(part))
+		endOK := !requireEnd || end == len(s) || !isWordRune(firstRune(s[end:])) || !isWordRune(lastRune(part))
 		if startOK && endOK {
 			return at
 		}
-		from = at + 1
+		_, sz := utf8.DecodeRuneInString(s[at:])
+		from = at + sz
 	}
 	return -1
 }
 
-func isWordByte(b byte) bool { return isASCIIDigit(b) || isASCIILetter(b) || b >= 0x80 }
+func firstRune(s string) rune {
+	r, _ := utf8.DecodeRuneInString(s)
+	return r
+}
+
+func lastRune(s string) rune {
+	r, _ := utf8.DecodeLastRuneInString(s)
+	return r
+}
 
 // supportsFigure reports whether a figure of the answer is a value of the
 // evidence: the value, read at the figure's precision and scale, is the

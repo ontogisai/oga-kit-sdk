@@ -1,6 +1,7 @@
 package streampipeline
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -14,7 +15,7 @@ const (
 		"Data Center revenue was a record $51.2 billion, up 25% from the previous quarter. " +
 		"Gaming revenue was $4.3 billion. The company returned $12.7 billion to shareholders during the quarter."
 	releaseChunk1 = "to shareholders during the quarter. Outlook for the next quarter is revenue of $65.0 billion, plus or minus 2%. " +
-		"Full-year revenue was $107.6 billion."
+		"Full-year revenue was $107.6 billion.\n\n•Expanded the platform to every major cloud this quarter."
 	commentary = "Sequential growth was driven by strong demand for our accelerated computing platform."
 )
 
@@ -37,20 +38,11 @@ func fixtureResults() []ToolStepResult {
 }
 
 func jsonString(s string) string {
-	var b strings.Builder
-	b.WriteByte('"')
-	for _, r := range s {
-		switch r {
-		case '"':
-			b.WriteString(`\"`)
-		case '\\':
-			b.WriteString(`\\`)
-		default:
-			b.WriteRune(r)
-		}
+	b, err := json.Marshal(s)
+	if err != nil {
+		panic(err)
 	}
-	b.WriteByte('"')
-	return b.String()
+	return string(b)
 }
 
 func checkAnswer(t *testing.T, results []ToolStepResult, answer string) (string, *evidenceChecker) {
@@ -109,6 +101,16 @@ func TestEvidenceCheck_Quotations(t *testing.T) {
 			name:   "rendered with the source's characters",
 			answer: "“Full-year   revenue was $107.6 billion.”",
 			want:   "“Full-year revenue was $107.6 billion.” (Q3 earnings release, p. 2)",
+		},
+		{
+			name:   "a symbol glued to the source sentence is not part of a word",
+			answer: `“Expanded the platform to every major cloud this quarter”`,
+			want:   `“Expanded the platform to every major cloud this quarter” (Q3 earnings release, p. 2)`,
+		},
+		{
+			name:   "a quotation that starts inside a word of the source",
+			answer: `“panded the platform to every major cloud this quarter”`,
+			want:   `panded the platform to every major cloud this quarter (unverified)`,
 		},
 		{
 			name:   "short quoted term found keeps its marks, without a tag",
