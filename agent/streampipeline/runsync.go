@@ -125,11 +125,8 @@ func RunText(
 	input Input,
 	planner Planner,
 ) (string, []agent.CitationSource, error) {
-	if p == nil {
-		p = NewPipeline()
-	}
-	text, cites, _, _, err := p.runArtifact(ctx, deps, input, planner)
-	return text, cites, err
+	a, err := RunAnswer(ctx, p, deps, input, planner)
+	return a.Text, a.Citations, err
 }
 
 // RunTextWithUsage is RunText that also returns the per-request token-usage
@@ -144,6 +141,37 @@ func RunTextWithUsage(
 	input Input,
 	planner Planner,
 ) (text string, citations []agent.CitationSource, usage agent.TokenUsage, usageAvailable bool, err error) {
+	a, err := RunAnswer(ctx, p, deps, input, planner)
+	return a.Text, a.Citations, a.Usage, a.UsageAvailable, err
+}
+
+// Answer is the result of a non-streaming run: the answer as shown, with what
+// the run reported about it.
+type Answer struct {
+	// Text is the answer, as the evidence check rendered it.
+	Text string
+	// Citations are the consolidated citation sources.
+	Citations []agent.CitationSource
+	// Usage is the per-request token-usage aggregate. UsageAvailable is false
+	// when the proxy reported none: the counts are then zero and must not be
+	// read as a real "0 tokens".
+	Usage          agent.TokenUsage
+	UsageAvailable bool
+	// Evidence is the counts of the answer's evidence check (see
+	// EvidenceCheck), nil when the check is off.
+	Evidence *agent.EvidenceSummaryPayload
+}
+
+// RunAnswer is the non-streaming entry point that returns everything the run
+// reports about its answer: the text, the citations, the token usage and the
+// evidence check's counts. RunText and RunTextWithUsage return parts of it.
+func RunAnswer(
+	ctx context.Context,
+	p *Pipeline,
+	deps Deps,
+	input Input,
+	planner Planner,
+) (Answer, error) {
 	if p == nil {
 		p = NewPipeline()
 	}
@@ -171,6 +199,9 @@ func jsonInput(in Input, schema *jsonschema.Schema, retryHint string) Input {
 		b.WriteString("\nFix the output so it validates.")
 	}
 	in.AssemblyPrompt = b.String()
+	// The JSON-only answer is parsed, not shown: text the evidence check
+	// inserted would break it.
+	in.EvidenceCheck.Disabled = true
 	return in
 }
 
