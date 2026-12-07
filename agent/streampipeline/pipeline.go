@@ -786,7 +786,7 @@ func (p *Pipeline) runArtifact(
 	deps Deps,
 	input Input,
 	planner Planner,
-) (string, []agent.CitationSource, agent.TokenUsage, bool, error) {
+) (Answer, error) {
 	events := make(chan *agent.StreamEvent, 64)
 
 	type result struct {
@@ -794,6 +794,7 @@ func (p *Pipeline) runArtifact(
 		citations  []agent.CitationSource
 		usage      agent.TokenUsage
 		usageAvail bool
+		evidence   *agent.EvidenceSummaryPayload
 	}
 	final := &result{}
 	done := make(chan error, 1)
@@ -831,6 +832,13 @@ func (p *Pipeline) runArtifact(
 			if payload, ok := evt.Payload.(*agent.UsagePayload); ok && payload.Role == agent.UsageRoleAggregate {
 				final.usage, final.usageAvail = payload.Usage, payload.Available
 			}
+		case agent.EventTypeEvidenceSummary:
+			// This answer's own check. A delegated sub-agent's, forwarded
+			// under its call, arrives decoded from the wire (not this type)
+			// and is not the answer's.
+			if payload, ok := evt.Payload.(*agent.EvidenceSummaryPayload); ok {
+				final.evidence = payload
+			}
 		}
 		if reactLog {
 			logDrainedEvent(ctx, logger, input, evt, deps.Config)
@@ -845,7 +853,13 @@ func (p *Pipeline) runArtifact(
 			"citations", len(final.citations),
 		)
 	}
-	return final.artifact.String(), final.citations, final.usage, final.usageAvail, err
+	return Answer{
+		Text:           final.artifact.String(),
+		Citations:      final.citations,
+		Usage:          final.usage,
+		UsageAvailable: final.usageAvail,
+		Evidence:       final.evidence,
+	}, err
 }
 
 // gatherSync runs the ReAct evidence loop buffered (no final assembly), draining

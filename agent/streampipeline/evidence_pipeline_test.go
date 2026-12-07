@@ -149,3 +149,61 @@ func logDrainedEvents(t *testing.T, logger *slog.Logger, events []*agent.StreamE
 		logDrainedEvent(context.Background(), logger, Input{Actor: agent.EventActor{ID: "a"}}, e, DefaultConfig())
 	}
 }
+
+// The non-streaming entry point returns the answer's evidence counts with
+// its text, so a caller that does not read the stream can record them.
+func TestRunAnswer_ReturnsTheEvidenceCounts(t *testing.T) {
+	gw := evidenceGateway([]string{`It said "` + fabricatedQuote + `" and 90%.`})
+	a, err := RunAnswer(context.Background(), nil, Deps{Gateway: gw, Config: DefaultConfig()}, Input{Query: "q"}, evidencePlanner())
+	if err != nil {
+		t.Fatalf("RunAnswer: %v", err)
+	}
+	if want := "It said " + fabricatedQuote + " (unverified) and 90% (unverified)."; a.Text != want {
+		t.Errorf("text = %q, want %q", a.Text, want)
+	}
+	if a.Evidence == nil {
+		t.Fatal("no evidence counts")
+	}
+	if a.Evidence.Quotations != 1 || a.Evidence.QuotationsUnverified != 1 || a.Evidence.FiguresUnverified != 1 {
+		t.Errorf("evidence = %+v", *a.Evidence)
+	}
+	text, _, err := RunText(context.Background(), nil, Deps{Gateway: evidenceGateway([]string{`It said "` + fabricatedQuote + `".`}), Config: DefaultConfig()}, Input{Query: "q"}, evidencePlanner())
+	if err != nil || text != "It said "+fabricatedQuote+" (unverified)." {
+		t.Errorf("RunText = %q, %v: it must return the checked text too", text, err)
+	}
+}
+
+func TestRunAnswer_DisabledHasNoEvidence(t *testing.T) {
+	gw := evidenceGateway([]string{"Plain answer, 90%."})
+	a, err := RunAnswer(context.Background(), nil, Deps{Gateway: gw, Config: DefaultConfig()}, Input{Query: "q", EvidenceCheck: EvidenceCheck{Disabled: true}}, evidencePlanner())
+	if err != nil {
+		t.Fatalf("RunAnswer: %v", err)
+	}
+	if a.Evidence != nil || a.Text != "Plain answer, 90%." {
+		t.Errorf("disabled check: text %q, evidence %+v", a.Text, a.Evidence)
+	}
+}
+
+// A delegated sub-agent's own counts, forwarded nested under its call, are not
+// the answer's.
+func TestRunAnswer_SubAgentCountsAreNotTheAnswers(t *testing.T) {
+	gw := &fakeGateway{
+		streamChunks: []string{"Final answer with 90%."},
+		delegateRaw: []string{
+			subEvent(t, agent.EventTypeArtifact, map[string]any{"parts": []map[string]any{{"text": "Sub-agent answer."}}}),
+			subEvent(t, agent.EventTypeEvidenceSummary, map[string]any{"quotations": 7, "quotations_unverified": 7}),
+			subEvent(t, agent.EventTypeStatus, map[string]any{"state": "completed"}),
+		},
+	}
+	planner := &scriptedPlanner{steps: []ToolPlanStep{{Name: "ask", ToolName: "ask_knowledge_agent", Arguments: map[string]any{"question": "q"}}}}
+	a, err := RunAnswer(context.Background(), nil, Deps{Gateway: gw, Config: DefaultConfig()}, Input{
+		Query:       "q",
+		Delegations: []AgentDelegation{{ToolName: "ask_knowledge_agent", AgentName: "knowledge-agent"}},
+	}, planner)
+	if err != nil {
+		t.Fatalf("RunAnswer: %v", err)
+	}
+	if a.Evidence == nil || a.Evidence.Quotations != 0 || a.Evidence.FiguresUnverified != 1 {
+		t.Errorf("evidence = %+v, want the answer's own counts (0 quotations, 1 unverified figure)", a.Evidence)
+	}
+}
