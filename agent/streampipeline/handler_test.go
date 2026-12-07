@@ -2,6 +2,7 @@ package streampipeline
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -101,6 +102,43 @@ func TestBuildReactiveRequest_InvestigationInstruction(t *testing.T) {
 			input, _ := buildReactiveRequest(t.Context(), rt.Deps().Gateway, rt, msg, hc, newToolSchemaCache())
 			if !strings.Contains(input.Query, tc.want) || strings.Contains(input.Query, tc.notWant) {
 				t.Errorf("query:\n%s", input.Query)
+			}
+		})
+	}
+}
+
+// TestBuildReactiveRequest_InvestigationFactsAsEvidence: the option makes an
+// investigation's facts evidence for the answer's check; without the option, or
+// on a turn that is not an investigation, there are none.
+func TestBuildReactiveRequest_InvestigationFactsAsEvidence(t *testing.T) {
+	rt := newTestRuntime(t, &agent.DomainAgentProfile{Name: "Review Agent", AgentID: "review-agent"})
+	inv := map[string]any{
+		"intent":                "investigation",
+		"investigation_context": `{"action_type":"record_review","target_entity_id":"ev-1","reasoning_facts":["Condition: X grows.", ""]}`,
+	}
+	msg := func(md map[string]any) *agent.A2AMessage {
+		return &agent.A2AMessage{Params: &agent.MessageParams{Message: &agent.Message{
+			Role: "user", Parts: []agent.Part{{Text: "Is the verdict right?"}}, Metadata: md,
+		}}}
+	}
+	for _, tc := range []struct {
+		name   string
+		opts   []HandlerOption
+		md     map[string]any
+		expect []string
+	}{
+		{"declared", []HandlerOption{WithInvestigationFactsAsEvidence()}, inv, []string{"Condition: X grows."}},
+		{"not declared", nil, inv, nil},
+		{"not an investigation", []HandlerOption{WithInvestigationFactsAsEvidence()}, nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var hc handlerConfig
+			for _, o := range tc.opts {
+				o(&hc)
+			}
+			input, _ := buildReactiveRequest(t.Context(), rt.Deps().Gateway, rt, msg(tc.md), hc, newToolSchemaCache())
+			if !slices.Equal(input.evidenceTexts, tc.expect) {
+				t.Errorf("evidence texts = %q, want %q", input.evidenceTexts, tc.expect)
 			}
 		})
 	}

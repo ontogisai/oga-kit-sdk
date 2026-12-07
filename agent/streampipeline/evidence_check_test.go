@@ -50,7 +50,7 @@ func jsonString(s string) string {
 
 func checkAnswer(t *testing.T, results []ToolStepResult, answer string) (string, *evidenceChecker) {
 	t.Helper()
-	c := newEvidenceChecker(EvidenceCheck{}, results, nil)
+	c := newEvidenceChecker(EvidenceCheck{}, results, nil, nil)
 	return c.feed(answer) + c.close(), c
 }
 
@@ -242,15 +242,31 @@ func TestEvidenceCheck_Summary(t *testing.T) {
 // support stays unsupported in the caller's answer.
 func TestEvidenceCheck_DelegatedAnswerIsNotEvidence(t *testing.T) {
 	results := []ToolStepResult{{ToolName: "ask_knowledge_agent", Success: true, Content: "Growth was a record in every single market."}}
-	c := newEvidenceChecker(EvidenceCheck{}, results, []AgentDelegation{{ToolName: "ask_knowledge_agent", AgentName: "knowledge-agent"}})
+	c := newEvidenceChecker(EvidenceCheck{}, results, []AgentDelegation{{ToolName: "ask_knowledge_agent", AgentName: "knowledge-agent"}}, nil)
 	got := c.feed(`"Growth was a record in every single market."`) + c.close()
 	if want := `Growth was a record in every single market. (unverified)`; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
+// Texts the caller vouches for (an investigated proposal's checked facts) are
+// evidence: a quotation and a figure taken from one pass; without them both
+// are labelled.
+func TestEvidenceCheck_CallerTextsAreEvidence(t *testing.T) {
+	fact := `Catalyst "Demand broadens": contradicts. Condition: segment revenue grows more slowly than the core segment, or falls below $40.0 billion.`
+	answer := `"segment revenue grows more slowly than the core segment" below $40.0 billion`
+	with := newEvidenceChecker(EvidenceCheck{}, fixtureResults(), nil, []string{fact})
+	if got, want := with.feed(answer)+with.close(), answer; got != want {
+		t.Errorf("with the fact: got %q, want %q", got, want)
+	}
+	without := newEvidenceChecker(EvidenceCheck{}, fixtureResults(), nil, nil)
+	if got, want := without.feed(answer)+without.close(), `segment revenue grows more slowly than the core segment (unverified) below $40.0 billion (unverified)`; got != want {
+		t.Errorf("without the fact: got %q, want %q", got, want)
+	}
+}
+
 func TestEvidenceCheck_LabelsAreTheCallers(t *testing.T) {
-	c := newEvidenceChecker(EvidenceCheck{Labels: EvidenceLabels{Unverified: "(chưa xác minh)", Page: "tr. {page}"}}, fixtureResults(), nil)
+	c := newEvidenceChecker(EvidenceCheck{Labels: EvidenceLabels{Unverified: "(chưa xác minh)", Page: "tr. {page}"}}, fixtureResults(), nil, nil)
 	got := c.feed(`“Gaming revenue was $4.3 billion.” 107.9`) + c.close()
 	if want := `“Gaming revenue was $4.3 billion.” (Q3 earnings release, tr. 1) 107.9 (chưa xác minh)`; got != want {
 		t.Errorf("got %q, want %q", got, want)
@@ -258,7 +274,7 @@ func TestEvidenceCheck_LabelsAreTheCallers(t *testing.T) {
 }
 
 func TestEvidenceCheck_DisabledIsNil(t *testing.T) {
-	if c := newEvidenceChecker(EvidenceCheck{Disabled: true}, fixtureResults(), nil); c != nil {
+	if c := newEvidenceChecker(EvidenceCheck{Disabled: true}, fixtureResults(), nil, nil); c != nil {
 		t.Fatal("a disabled check must not be built")
 	}
 }
@@ -274,10 +290,10 @@ func TestEvidenceCheck_ChunkingDoesNotChangeTheResult(t *testing.T) {
 	}
 	rapid.Check(t, func(rt *rapid.T) {
 		answer := rapid.SampledFrom(answers).Draw(rt, "answer")
-		whole := newEvidenceChecker(EvidenceCheck{}, fixtureResults(), nil)
+		whole := newEvidenceChecker(EvidenceCheck{}, fixtureResults(), nil, nil)
 		want := whole.feed(answer) + whole.close()
 
-		c := newEvidenceChecker(EvidenceCheck{}, fixtureResults(), nil)
+		c := newEvidenceChecker(EvidenceCheck{}, fixtureResults(), nil, nil)
 		var got strings.Builder
 		rest := answer
 		for len(rest) > 0 {
@@ -307,7 +323,7 @@ func utf8RuneStart(b byte) bool { return b&0xC0 != 0x80 }
 // Plain text is never held back: what the model wrote so far is shown as soon
 // as it cannot be part of a quotation, a block quote or a number.
 func TestEvidenceCheck_PlainTextStreamsAtOnce(t *testing.T) {
-	c := newEvidenceChecker(EvidenceCheck{}, fixtureResults(), nil)
+	c := newEvidenceChecker(EvidenceCheck{}, fixtureResults(), nil, nil)
 	if got := c.feed("Revenue grew strongly in the quarter "); got != "Revenue grew strongly in the quarter " {
 		t.Errorf("plain text held back: shown %q", got)
 	}
@@ -318,7 +334,7 @@ func TestEvidenceCheck_PlainTextStreamsAtOnce(t *testing.T) {
 
 // An open quotation that can no longer match is released before it closes.
 func TestEvidenceCheck_HopelessQuotationIsReleasedEarly(t *testing.T) {
-	c := newEvidenceChecker(EvidenceCheck{}, fixtureResults(), nil)
+	c := newEvidenceChecker(EvidenceCheck{}, fixtureResults(), nil, nil)
 	got := c.feed(`He said "Revenue tripled `)
 	if got != `He said Revenue tripled ` {
 		t.Errorf("shown %q, want the quotation released without its mark", got)
@@ -331,7 +347,7 @@ func TestEvidenceCheck_HopelessQuotationIsReleasedEarly(t *testing.T) {
 
 // A quotation that is never closed is held only up to the bound.
 func TestEvidenceCheck_HoldIsBounded(t *testing.T) {
-	c := newEvidenceChecker(EvidenceCheck{}, []ToolStepResult{{Success: true, Content: strings.Repeat("word ", 1000)}}, nil)
+	c := newEvidenceChecker(EvidenceCheck{}, []ToolStepResult{{Success: true, Content: strings.Repeat("word ", 1000)}}, nil, nil)
 	shown := c.feed(`"` + strings.Repeat("word ", 450))
 	if shown == "" {
 		t.Fatal("a quotation past the hold bound was not released")
@@ -342,7 +358,7 @@ func TestEvidenceCheck_HoldIsBounded(t *testing.T) {
 // interpreted.
 func TestEvidenceCheck_InsertedTextIsNotInterpreted(t *testing.T) {
 	results := []ToolStepResult{{Success: true, Content: `{"passages":[{"document_id":"d","document_name":"Doc","content":"It said \"inner words are here\" and 90% of all."}]}`}}
-	c := newEvidenceChecker(EvidenceCheck{}, results, nil)
+	c := newEvidenceChecker(EvidenceCheck{}, results, nil, nil)
 	got := c.feed(`“It said "inner words are here" and 90% of all.”`) + c.close()
 	if want := `“It said "inner words are here" and 90% of all.” (Doc)`; got != want {
 		t.Errorf("got %q, want %q", got, want)

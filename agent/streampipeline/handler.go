@@ -51,6 +51,9 @@ type handlerConfig struct {
 	// investigationInstruction replaces defaultInvestigationInstruction in the
 	// investigation block. Empty keeps the default.
 	investigationInstruction string
+	// factsAsEvidence adds an investigated proposal's reasoning facts to the
+	// evidence the answer is checked against.
+	factsAsEvidence bool
 }
 
 // HandlerOption configures NewDefaultStreamHandler.
@@ -71,6 +74,22 @@ func WithInvestigationInstruction(instruction string) HandlerOption {
 			hc.investigationInstruction = s
 		}
 	}
+}
+
+// WithInvestigationFactsAsEvidence makes the answer's evidence check, when an
+// operator investigates one of the agent's proposals, accept the proposal's
+// reasoning facts as well as the turn's tool results: a quotation or figure
+// the answer takes from a fact is not labelled unverified. The model is given
+// the facts with the question, so without this a correct restatement of one
+// (a condition the proposal was judged by) is labelled.
+//
+// Declare it only when the kit's code checked every quotation and figure in
+// its facts against their sources before proposing, and wrote the rest of
+// each fact from data, not from model text. A fact a model wrote unchecked
+// would then pass as verified when the answer repeats it. Only the streaming
+// route applies it; the synchronous message/send route takes no options.
+func WithInvestigationFactsAsEvidence() HandlerOption {
+	return func(hc *handlerConfig) { hc.factsAsEvidence = true }
 }
 
 // WithAgentDelegation enables a reactive-only agent-delegation capability: the
@@ -290,6 +309,9 @@ func buildReactiveRequest(
 		// mutating call. Both nil/empty on a fresh turn.
 		SeedFacts:           resumeSeedFacts(pendingActionCtx),
 		PendingConfirmation: pendingActionCtx,
+	}
+	if hasInvCtx && hc.factsAsEvidence {
+		input.evidenceTexts = nonEmptyStrings(invCtx.ReasoningFacts)
 	}
 	return input, planner
 }

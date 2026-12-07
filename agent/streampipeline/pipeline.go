@@ -167,6 +167,10 @@ type Input struct {
 	// figures against this turn's tool results. On by default; see
 	// EvidenceCheck. RunSync turns it off for its JSON-only answer.
 	EvidenceCheck EvidenceCheck
+	// evidenceTexts are texts the evidence check accepts besides the tool
+	// results: an investigated proposal's facts, when the kit declared them
+	// (WithInvestigationFactsAsEvidence).
+	evidenceTexts []string
 }
 
 // AgentDelegation maps a planner palette tool name to a downstream agent the
@@ -672,7 +676,7 @@ func (p *Pipeline) streamAssembly(
 
 	// The answer's quotations and figures are checked against this turn's
 	// tool results as the answer streams (nil when the check is off).
-	checker := newEvidenceChecker(input.EvidenceCheck, results, input.Delegations)
+	checker := newEvidenceChecker(input.EvidenceCheck, results, input.Delegations, input.evidenceTexts)
 
 	// Try streaming first. Fall back to non-streaming on error.
 	if gw != nil {
