@@ -55,6 +55,17 @@ const (
 	minChunkOverlap = 20
 )
 
+// structuralNumberKeys are the fields of a tool result whose numbers describe
+// the result (where a passage is, how many results there are, how relevant)
+// rather than the data. They are not values a figure may be read from: a
+// calculated "8%" must not pass because a passage has chunk_index 8.
+var structuralNumberKeys = map[string]bool{
+	"page": true, "page_end": true, "pages": true, "chunk_index": true, "chunk_count": true,
+	"relevance": true, "score": true, "distance": true,
+	"returned_count": true, "total_count": true, "matched_passage_count": true,
+	"page_size": true, "size_bytes": true, "version_no": true, "depth": true,
+}
+
 // buildEvidence collects the evidence of a turn. Results of agent delegations
 // (exclude) are left out: a sub-agent's answer is not a source, and its own
 // unsupported text must not support the caller's.
@@ -98,9 +109,10 @@ func (b *evidenceBuilder) addJSON(v any, doc *passageSource) {
 			src := passageFromObject(x, doc)
 			b.addText(content, &src)
 			for _, k := range sortedKeys(x) {
-				if k != "content" {
-					b.addJSON(x[k], nil)
+				if _, isNumber := x[k].(json.Number); k == "content" || (isNumber && structuralNumberKeys[k]) {
+					continue
 				}
+				b.addJSON(x[k], nil)
 			}
 			return
 		}
@@ -111,6 +123,9 @@ func (b *evidenceBuilder) addJSON(v any, doc *passageSource) {
 		for _, k := range sortedKeys(x) {
 			if k == "matched_passages" {
 				b.addJSON(x[k], childDoc)
+				continue
+			}
+			if _, isNumber := x[k].(json.Number); isNumber && structuralNumberKeys[k] {
 				continue
 			}
 			b.addJSON(x[k], nil)
@@ -158,32 +173,26 @@ func (b *evidenceBuilder) addText(s string, src *passageSource) {
 	}
 }
 
-// joinChunks adds, for each run of consecutive chunks of one document, their
+// joinChunks adds, for each two consecutive chunks of one document, their
 // joined text (the chunker's overlap removed), so a quotation across a chunk
-// boundary matches.
+// boundary matches, and its page tag names the pages of those two chunks. A
+// quotation longer than a chunk and spanning three is not matched.
 func (b *evidenceBuilder) joinChunks() {
 	for _, id := range b.docOrder {
 		chunks := b.docChunks[id]
 		sort.Slice(chunks, func(i, j int) bool { return chunks[i].src.chunk < chunks[j].src.chunk })
-		for i := 0; i < len(chunks); {
-			j := i
-			for j+1 < len(chunks) && chunks[j+1].src.chunk == chunks[j].src.chunk+1 {
-				j++
+		for i := 0; i+1 < len(chunks); i++ {
+			first, second := chunks[i], chunks[i+1]
+			if second.src.chunk != first.src.chunk+1 {
+				continue
 			}
-			if j > i {
-				text := chunks[i].text
-				for k := i + 1; k <= j; k++ {
-					text = mergeOverlap(text, chunks[k].text)
-				}
-				src := chunks[i].src
-				last := chunks[j].src
-				src.pageEnd = maxInt(last.page, last.pageEnd)
-				if src.pageEnd == src.page {
-					src.pageEnd = 0
-				}
-				b.ev.passages = append(b.ev.passages, evidencePassage{text: normalizeText(text), doc: &src})
+			src := first.src
+			src.pageEnd = maxInt(second.src.page, second.src.pageEnd)
+			if src.pageEnd == src.page {
+				src.pageEnd = 0
 			}
-			i = j + 1
+			text := mergeOverlap(first.text, second.text)
+			b.ev.passages = append(b.ev.passages, evidencePassage{text: normalizeText(text), doc: &src})
 		}
 	}
 }

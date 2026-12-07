@@ -16,9 +16,11 @@ import (
 // block quote or a number, briefly and with a size limit, and passes all other
 // text through at once. Then:
 //
-//   - A quotation (quoted text of at least four words) is kept only when it
-//     occurs word for word in one passage of one tool result. The parts of a
+//   - A quotation (text of at least four words in double quotation marks, in
+//     ‘single curly’ ones, or in a block quote) is kept only when it occurs
+//     word for word in one passage of one tool result. The parts of a
 //     quotation split by an ellipsis must all occur in that passage, in order.
+//     A block quote not found as a whole is checked as ordinary text.
 //     A kept quotation is rendered with the passage's own characters, and when
 //     the passage is a document's, followed by the document's name and page.
 //     Any other quotation loses its quotation marks and is labelled unverified.
@@ -31,8 +33,9 @@ import (
 //
 // Comparisons normalize Unicode, whitespace, quote and dash variants and
 // ellipses, and nothing else: no case folding and no approximate matching.
-// Text in code spans and code blocks is not checked. A delegated sub-agent's
-// answer is not evidence. After the answer, the pipeline emits one
+// Text in code and in URLs is not checked. A delegated sub-agent's answer is
+// not evidence, and neither are the numbers that locate a result (pages,
+// chunk indexes, counts, relevance). After the answer, the pipeline emits one
 // task/evidence_summary event with the counts.
 type EvidenceCheck struct {
 	// Disabled turns the check off: the answer streams exactly as the model
@@ -116,6 +119,8 @@ type evidenceChecker struct {
 
 	atLineStart bool
 	prevRune    rune
+	prevRune2   rune // the rune before prevRune, in plain text
+	inURL       bool // inside a URL: nothing in it is checked
 	inTable     bool
 	tableMarks  bool
 
@@ -186,7 +191,7 @@ func (c *evidenceChecker) step(final bool) (n int, emitted string, wait bool) {
 	case stQuote:
 		return c.stepQuote(final)
 	case stDemotedQuote:
-		return c.stepDemotedQuote()
+		return c.stepDemotedQuote(final)
 	case stBlockQuote:
 		return c.stepBlockQuote(final)
 	}
@@ -251,13 +256,22 @@ func (c *evidenceChecker) stepNormal(final bool) (int, string, bool) {
 		ch := b[i]
 		if ch == '\n' {
 			c.prevRune = '\n'
+			c.inURL = false
 			c.atLineStart = true
 			return i + 1, b[:i+1], false
 		}
 		r, sz := utf8.DecodeRuneInString(b[i:])
-		special := ch == '`' || c.isQuoteOpener(r) || isCurrencySymbol(r) || (isASCIIDigit(ch) && startsNumber(c.prevRune))
+		if unicode.IsSpace(r) || r == ')' || r == ']' || r == '>' {
+			c.inURL = false
+		}
+		special := !c.inURL && (ch == '`' || c.isQuoteOpener(r) || isCurrencySymbol(r) || (isASCIIDigit(ch) && startsNumber(c.prevRune)))
 		if !special {
-			c.prevRune = r
+			if r == '/' && c.prevRune == '/' && c.prevRune2 == ':' {
+				// "://": a URL, to the next space. A label inserted into it
+				// would break the link.
+				c.inURL = true
+			}
+			c.prevRune2, c.prevRune = c.prevRune, r
 			i += sz
 			continue
 		}
@@ -386,13 +400,14 @@ func (c *evidenceChecker) stepFence(final bool) (int, string, bool) {
 // reaches its bound.
 func (c *evidenceChecker) stepQuote(final bool) (int, string, bool) {
 	b := c.buf
-	closeAt, closeLen := -1, 0
-	for _, cl := range c.quoteClose {
-		if j := strings.Index(b, cl); j >= 0 && (closeAt < 0 || j < closeAt) {
-			closeAt, closeLen = j, len(cl)
-		}
-	}
+	closeAt, closeLen, undecided := c.findCloser(b, final)
 	para := strings.Index(b, "\n\n")
+	if undecided && (para < 0 || closeAt < para) {
+		// A ’ at the end of what has arrived: a closing mark, or an
+		// apostrophe ("company’s"). Wait for the next character.
+		c.held.WriteString(b[:closeAt])
+		return closeAt, "", true
+	}
 	if closeAt >= 0 && (para < 0 || closeAt < para) {
 		c.held.WriteString(b[:closeAt])
 		closer := b[closeAt : closeAt+closeLen]
@@ -423,15 +438,14 @@ func (c *evidenceChecker) stepQuote(final bool) (int, string, bool) {
 
 // stepDemotedQuote passes the rest of a released quotation through, drops its
 // closing mark, and labels it.
-func (c *evidenceChecker) stepDemotedQuote() (int, string, bool) {
+func (c *evidenceChecker) stepDemotedQuote(final bool) (int, string, bool) {
 	b := c.buf
-	closeAt, closeLen := -1, 0
-	for _, cl := range c.quoteClose {
-		if j := strings.Index(b, cl); j >= 0 && (closeAt < 0 || j < closeAt) {
-			closeAt, closeLen = j, len(cl)
-		}
-	}
+	closeAt, closeLen, undecided := c.findCloser(b, final)
 	para := strings.Index(b, "\n\n")
+	if undecided && (para < 0 || closeAt < para) {
+		c.held.WriteString(b[:closeAt])
+		return closeAt, b[:closeAt], true
+	}
 	end, consumed := len(b), len(b)
 	closed := false
 	switch {
@@ -594,24 +608,47 @@ func (c *evidenceChecker) stepBlockQuote(final bool) (int, string, bool) {
 	return j + 1, c.decideBlock() + "\n", false
 }
 
+// decideBlock decides a block quote. Found as a whole, it is a quotation,
+// shown inline. Not found, it is checked as ordinary text, so quotation marks
+// and figures inside it are checked on their own; when it has no quotation
+// marks inside, the block itself was the quotation, and is labeled.
 func (c *evidenceChecker) decideBlock() string {
-	text := strings.TrimSpace(c.held.String())
+	whole := strings.TrimSpace(c.held.String())
 	c.held.Reset()
-	if text == "" {
+	if whole == "" {
 		return ""
 	}
-	open, closer := "“", "”"
-	if r, sz := utf8.DecodeRuneInString(text); c.isQuoteOpenerAt(r) {
+	text, open, closer := whole, "“", "”"
+	if r, sz := utf8.DecodeRuneInString(whole); c.isQuoteOpenerAt(r) {
 		for _, cl := range quoteClosers(r) {
-			if strings.HasSuffix(text, cl) && len(text) > sz+len(cl) {
-				open, closer = text[:sz], cl
-				text = text[sz : len(text)-len(cl)]
+			if strings.HasSuffix(whole, cl) && len(whole) > sz+len(cl) {
+				open, closer = whole[:sz], cl
+				text = whole[sz : len(whole)-len(cl)]
 				break
 			}
 		}
 	}
 	c.quoteOpen = open
-	return c.decideQuotation(text, open, closer)
+	if words := len(strings.Fields(normalizeQuote(text))); words > 0 {
+		if _, _, _, ok := c.matchQuotation(text); ok {
+			return c.decideQuotation(text, open, closer)
+		}
+	}
+	sub := &evidenceChecker{ev: c.ev, labels: c.labels, prevRune: '\n'}
+	out := sub.feed(whole) + sub.close()
+	if sub.sum.Quotations+sub.sum.ShortQuotes == 0 {
+		// No quotation marks inside: the block itself was the quotation.
+		return whole + c.demotedLabel(text)
+	}
+	c.sum.Quotations += sub.sum.Quotations
+	c.sum.QuotationsVerified += sub.sum.QuotationsVerified
+	c.sum.QuotationsUnverified += sub.sum.QuotationsUnverified
+	c.sum.ShortQuotes += sub.sum.ShortQuotes
+	c.sum.ShortQuotesUnquoted += sub.sum.ShortQuotesUnquoted
+	c.sum.Figures += sub.sum.Figures
+	c.sum.FiguresVerified += sub.sum.FiguresVerified
+	c.sum.FiguresUnverified += sub.sum.FiguresUnverified
+	return out
 }
 
 func (c *evidenceChecker) finish() string {
@@ -634,7 +671,8 @@ func (c *evidenceChecker) finish() string {
 
 // isQuoteOpener reports whether r opens a quotation here. A straight double
 // quote opens one only at the start of a word (not after a digit: 12" is a
-// measure).
+// measure). Of single quotes only ‘ opens one: a straight ' is an apostrophe
+// as often as a quotation mark.
 func (c *evidenceChecker) isQuoteOpener(r rune) bool {
 	if r == '"' {
 		return !isWordRune(c.prevRune)
@@ -644,15 +682,52 @@ func (c *evidenceChecker) isQuoteOpener(r rune) bool {
 
 func (c *evidenceChecker) isQuoteOpenerAt(r rune) bool {
 	switch r {
-	case '"', '“', '„', '«', '「', '『':
+	case '"', '“', '„', '«', '「', '『', '‘':
 		return true
 	}
 	return false
 }
 
+// findCloser finds the first mark in b that closes the open quotation. A ’
+// closes a quotation opened by ‘ only when no letter follows it: "company’s"
+// is an apostrophe. A ’ at the end of b is undecided until final.
+func (c *evidenceChecker) findCloser(b string, final bool) (at, size int, undecided bool) {
+	at = -1
+	for _, cl := range c.quoteClose {
+		from := 0
+		for {
+			j := strings.Index(b[from:], cl)
+			if j < 0 {
+				break
+			}
+			j += from
+			if cl == "’" {
+				next := j + len(cl)
+				if next == len(b) && !final {
+					if at < 0 || j < at {
+						at, size, undecided = j, len(cl), true
+					}
+					break
+				}
+				if next < len(b) && unicode.IsLetter(firstRune(b[next:])) {
+					from = next
+					continue
+				}
+			}
+			if at < 0 || j < at {
+				at, size, undecided = j, len(cl), false
+			}
+			break
+		}
+	}
+	return at, size, undecided
+}
+
 // quoteClosers are the marks that close a quotation opened by r.
 func quoteClosers(r rune) []string {
 	switch r {
+	case '‘':
+		return []string{"’"}
 	case '“':
 		return []string{"”"}
 	case '„':

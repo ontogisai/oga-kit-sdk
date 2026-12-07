@@ -23,8 +23,11 @@ func fixtureResults() []ToolStepResult {
 	docs := `{"passages":[` +
 		`{"document_id":"d1","document_name":"Q3 earnings release","content":` + jsonString(releaseChunk0) + `,"page":1,"chunk_index":0},` +
 		`{"document_id":"d1","document_name":"Q3 earnings release","content":` + jsonString(releaseChunk1) + `,"page":2,"chunk_index":1},` +
-		`{"document_id":"d2","document_name":"CFO commentary","content":` + jsonString(commentary) + `,"page":3,"chunk_index":0}` +
-		`],"returned_count":3}`
+		`{"document_id":"d2","document_name":"CFO commentary","content":` + jsonString(commentary) + `,"page":3,"chunk_index":0,"relevance":0.8},` +
+		`{"document_id":"d3","document_name":"Annual report","content":"Item one is first.","page":4,"chunk_index":7},` +
+		`{"document_id":"d3","document_name":"Annual report","content":"Item two is second, and the risk","page":5,"chunk_index":8},` +
+		`{"document_id":"d3","document_name":"Annual report","content":"factors follow in this section.","page":6,"chunk_index":9}` +
+		`],"returned_count":6,"total_count":8}`
 	figures := `{"results":[` +
 		`{"id":"f1","properties":{"value":96221000000,"unit":"USD"}},` +
 		`{"id":"f2","properties":{"margin_pct":2.46}},` +
@@ -88,6 +91,11 @@ func TestEvidenceCheck_Quotations(t *testing.T) {
 			want:   `"The company returned $12.7 billion to shareholders during the quarter. Outlook for the next quarter is revenue of $65.0 billion" (Q3 earnings release, pp. 1–2)`,
 		},
 		{
+			name:   "a quotation across two chunks is tagged with those chunks' pages",
+			answer: `“Item two is second, and the risk factors follow in this section.”`,
+			want:   `“Item two is second, and the risk factors follow in this section.” (Annual report, pp. 5–6)`,
+		},
+		{
 			name:   "case is not folded",
 			answer: `“revenue was a record $57.0 billion, up 22%”`,
 			want:   `revenue was a record $57.0 billion, up 22% (unverified)`,
@@ -111,6 +119,16 @@ func TestEvidenceCheck_Quotations(t *testing.T) {
 			name:   "a quotation that starts inside a word of the source",
 			answer: `“panded the platform to every major cloud this quarter”`,
 			want:   `panded the platform to every major cloud this quarter (unverified)`,
+		},
+		{
+			name:   "single curly quotation marks are checked too",
+			answer: `‘Gaming revenue was $4.3 billion’ and ‘the company’s gaming revenue tripled’.`,
+			want:   `‘Gaming revenue was $4.3 billion’ (Q3 earnings release, p. 1) and the company’s gaming revenue tripled (unverified).`,
+		},
+		{
+			name:   "a block quote not found as a whole has its inner quotation checked",
+			answer: "> \"Gaming revenue was $4.3 billion,\" the release said.\n\nNext.",
+			want:   "\"Gaming revenue was $4.3 billion\" (Q3 earnings release, p. 1), the release said.\n\nNext.",
 		},
 		{
 			name:   "short quoted term found keeps its marks, without a tag",
@@ -180,6 +198,8 @@ func TestEvidenceCheck_Figures(t *testing.T) {
 		{"scale word split from its number", "Outlook: $65.0 billion.", "Outlook: $65.0 billion."},
 		{"not figures", "In Q3 FY2026, the 3rd quarter of 2026, 4 segments, v1.18.1, 10-K.", "In Q3 FY2026, the 3rd quarter of 2026, 4 segments, v1.18.1, 10-K."},
 		{"a bare letter after an integer is a name", "Like 3M did.", "Like 3M did."},
+		{"numbers that locate a passage are not values", "Graphics was 8% of revenue, about 0.8 of it.", "Graphics was 8% (unverified) of revenue, about 0.8 (unverified) of it."},
+		{"a URL is not checked", "See https://example.com/files/report-1.5.pdf and 1.5.", "See https://example.com/files/report-1.5.pdf and 1.5 (unverified)."},
 		{
 			"table figures are marked and explained under the table",
 			"| Quarter | Revenue |\n|---|---|\n| Q3 | $57.0 billion |\n| Q4 | $70.1 billion |\n\nDone.",
@@ -250,6 +270,7 @@ func TestEvidenceCheck_ChunkingDoesNotChangeTheResult(t *testing.T) {
 			"| Quarter | Revenue |\n|---|---|\n| Q4 | $70.1 billion |\n\n> Gaming revenue was $4.3 billion.\n\nRun `x \"y\" 1.5` and 90% of $96.2 billion, Q3 2026, v1.2.3.",
 		"“Revenue was a record $57.0 billion … Data Center revenue was a record $51.2 billion,” it said; 2.5% and 107.9.",
 		"```\n\"code\" 12.5\n```\nAfter the fence, \"The company returned $12.7 billion to shareholders during the quarter. Outlook for the next quarter is revenue of $65.0 billion\".",
+		"‘Gaming revenue was $4.3 billion’ and ‘the company’s gaming revenue tripled’, see https://example.com/a-1.5.pdf.\n\n> \"Gaming revenue was $4.3 billion,\" the release said.\n",
 	}
 	rapid.Check(t, func(rt *rapid.T) {
 		answer := rapid.SampledFrom(answers).Draw(rt, "answer")
