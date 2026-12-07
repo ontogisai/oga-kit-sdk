@@ -75,7 +75,7 @@ func answerReactive(ctx context.Context, gw PlatformAccess, rt *agent.DefaultRun
 		"agent_id", rt.Profile().AgentID,
 		"text_length", len(userText),
 	)
-	input, planner := buildReactiveRequest(ctx, gw, rt, msg, nil, schemaCache)
+	input, planner := buildReactiveRequest(ctx, gw, rt, msg, handlerConfig{}, schemaCache)
 	input.Persona.AllowClarification = false
 	text, _, err := RunText(ctx, NewPipeline(), Deps{Gateway: gw, Logger: kitlog.Default(), Config: DefaultConfig()}, input, planner)
 	if err != nil {

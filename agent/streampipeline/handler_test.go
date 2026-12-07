@@ -2,6 +2,7 @@ package streampipeline
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/ontogisai/oga-kit-sdk/agent"
@@ -68,6 +69,38 @@ func TestReactiveStreamPlanner_AlwaysLLM(t *testing.T) {
 			planner := reactiveStreamPlanner(rt)
 			if _, ok := planner.(*LLMToolPlanner); !ok {
 				t.Fatalf("reactive planner = %T, want *LLMToolPlanner — the grounding strategy must stay advisory hints, not a deterministic planner", planner)
+			}
+		})
+	}
+}
+
+// TestBuildReactiveRequest_InvestigationInstruction drives the request builder
+// the streaming handler uses: an investigation forward with a kit instruction
+// reaches the assembly query in place of the default, and without one the
+// default stays.
+func TestBuildReactiveRequest_InvestigationInstruction(t *testing.T) {
+	rt := newTestRuntime(t, &agent.DomainAgentProfile{Name: "Review Agent", AgentID: "review-agent"})
+	msg := &agent.A2AMessage{Params: &agent.MessageParams{Message: &agent.Message{
+		Role:  "user",
+		Parts: []agent.Part{{Text: "Is the verdict right?"}},
+		Metadata: map[string]any{
+			"intent":                "investigation",
+			"investigation_context": `{"action_type":"record_review","target_entity_id":"ev-1","reasoning_facts":["Condition: X. Quote: \"Y\""]}`,
+		},
+	}}}
+	const kit = "Judge each verdict by the condition its line names."
+	for _, tc := range []struct {
+		name, instruction, want, notWant string
+	}{
+		{"kit instruction", kit, kit, "whether THIS proposal is justified"},
+		{"default", "", "whether THIS proposal is justified", kit},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var hc handlerConfig
+			WithInvestigationInstruction(tc.instruction)(&hc)
+			input, _ := buildReactiveRequest(t.Context(), rt.Deps().Gateway, rt, msg, hc, newToolSchemaCache())
+			if !strings.Contains(input.Query, tc.want) || strings.Contains(input.Query, tc.notWant) {
+				t.Errorf("query:\n%s", input.Query)
 			}
 		})
 	}
