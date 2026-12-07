@@ -48,10 +48,49 @@ import (
 // handlerConfig holds options applied to the reactive stream handler.
 type handlerConfig struct {
 	delegations []AgentDelegation
+	// investigationInstruction replaces defaultInvestigationInstruction in the
+	// investigation block. Empty keeps the default.
+	investigationInstruction string
+	// factsAsEvidence adds an investigated proposal's reasoning facts to the
+	// evidence the answer is checked against.
+	factsAsEvidence bool
 }
 
 // HandlerOption configures NewDefaultStreamHandler.
 type HandlerOption func(*handlerConfig)
+
+// WithInvestigationInstruction replaces the instruction that closes the
+// investigation block given to the answering model when an operator
+// investigates one of the agent's proposals (defaultInvestigationInstruction:
+// brief on whether the proposal is justified). A kit whose proposals follow
+// rules of its own (a verdict is right when its evidence meets a stated
+// condition) says here how the model is to judge them; the instruction sits
+// with the question, where it outweighs the profile's system prompt. Only the
+// streaming route applies it: the synchronous message/send route takes no
+// options. Empty or blank keeps the default.
+func WithInvestigationInstruction(instruction string) HandlerOption {
+	return func(hc *handlerConfig) {
+		if s := strings.TrimSpace(instruction); s != "" {
+			hc.investigationInstruction = s
+		}
+	}
+}
+
+// WithInvestigationFactsAsEvidence makes the answer's evidence check, when an
+// operator investigates one of the agent's proposals, accept the proposal's
+// reasoning facts as well as the turn's tool results: a quotation or figure
+// the answer takes from a fact is not labelled unverified. The model is given
+// the facts with the question, so without this a correct restatement of one
+// (a condition the proposal was judged by) is labelled.
+//
+// Declare it only when the kit's code checked every quotation and figure in
+// its facts against their sources before proposing, and wrote the rest of
+// each fact from data, not from model text. A fact a model wrote unchecked
+// would then pass as verified when the answer repeats it. Only the streaming
+// route applies it; the synchronous message/send route takes no options.
+func WithInvestigationFactsAsEvidence() HandlerOption {
+	return func(hc *handlerConfig) { hc.factsAsEvidence = true }
+}
 
 // WithAgentDelegation enables a reactive-only agent-delegation capability: the
 // domain agent's Investigate/chat loop may call ToolName to stream the named
@@ -119,7 +158,7 @@ func NewDefaultStreamHandler(cfg Config, opts ...HandlerOption) agent.StreamHand
 
 	return func(ctx context.Context, rt *agent.DefaultRuntime, msg *agent.A2AMessage, stream agent.StreamWriter) error {
 		deps := rt.Deps()
-		input, planner := buildReactiveRequest(ctx, deps.Gateway, rt, msg, hc.delegations, schemaCache)
+		input, planner := buildReactiveRequest(ctx, deps.Gateway, rt, msg, *hc, schemaCache)
 
 		// Bridge: streampipeline emits to a channel; we forward to the
 		// StreamWriter. Channel buffered enough to absorb a typical run.
@@ -166,7 +205,7 @@ func buildReactiveRequest(
 	gw PlatformAccess,
 	rt *agent.DefaultRuntime,
 	msg *agent.A2AMessage,
-	explicitDelegations []AgentDelegation,
+	hc handlerConfig,
 	schemaCache *toolSchemaCache,
 ) (Input, Planner) {
 	userText := agent.ExtractText(msg.Params.Message.Parts)
@@ -179,7 +218,7 @@ func buildReactiveRequest(
 	// delegation when spec.reactive_delegation.knowledge_agent is true
 	// (default opt-out). Reactive-only — proactive palette purity is
 	// preserved because the proactive handler never builds this set.
-	delegations := effectiveDelegations(profile, explicitDelegations)
+	delegations := effectiveDelegations(profile, hc.delegations)
 
 	// Select the reactive planner per request. When the investigation forward
 	// carries an enriched investigation context (built server-side
@@ -198,7 +237,7 @@ func buildReactiveRequest(
 	if hasInvCtx {
 		investigationIDs = investigationSeedIDs(invCtx)
 		plannerQuery = buildInvestigationPlannerQuery(userText, invCtx)
-		userText = enrichQueryWithInvestigationContext(userText, invCtx)
+		userText = enrichQueryWithInvestigationContext(userText, invCtx, hc.investigationInstruction)
 	}
 	var planner Planner
 	if len(investigationIDs) > 0 {
@@ -270,6 +309,9 @@ func buildReactiveRequest(
 		// mutating call. Both nil/empty on a fresh turn.
 		SeedFacts:           resumeSeedFacts(pendingActionCtx),
 		PendingConfirmation: pendingActionCtx,
+	}
+	if hasInvCtx && hc.factsAsEvidence {
+		input.evidenceTexts = nonEmptyStrings(invCtx.ReasoningFacts)
 	}
 	return input, planner
 }
@@ -477,13 +519,15 @@ type investigationPromptData struct {
 	ExpectedOutcome string
 	RiskLevel       string
 	ReasoningFacts  []string
+	Instruction     string
 	UserQuery       string
 }
 
 // investigationContextTemplate is the proposal-anchoring block prepended to the
 // user's question. Sections render only when their field is
-// non-empty; the trailing directive instructs the assembly LLM to brief on the
-// original proposal rather than re-propose.
+// non-empty; the trailing instruction (defaultInvestigationInstruction, or the
+// kit's own from WithInvestigationInstruction) tells the assembly LLM how to
+// brief on the original proposal rather than re-propose.
 const investigationContextTemplate = `[Investigation context{{if .ActionType}} — the proposing agent recommended: "{{.ActionType}}"{{end}}
 {{- if .Description}}
 Description: {{.Description}}
@@ -502,10 +546,14 @@ The proposal was raised because:
 {{- end}}
 {{- end}}
 
-Brief the operator on whether THIS proposal is justified, grounded ONLY in the
-evidence from the tool results. Do not propose a different action.]
+{{.Instruction}}]
 
 {{.UserQuery}}`
+
+// defaultInvestigationInstruction closes the investigation block unless the kit
+// replaces it (WithInvestigationInstruction).
+const defaultInvestigationInstruction = `Brief the operator on whether THIS proposal is justified, grounded ONLY in the
+evidence from the tool results. Do not propose a different action.`
 
 var investigationContextTmpl = template.Must(
 	template.New("investigation_context").Parse(investigationContextTemplate),
@@ -517,7 +565,7 @@ var investigationContextTmpl = template.Must(
 // investigationContextTemplate with the non-empty proposal fields; when no
 // anchoring fields are present (or the template fails) the query is returned
 // unchanged — enrichment is best-effort and never blocks the query.
-func enrichQueryWithInvestigationContext(userText string, ic *investigationContext) string {
+func enrichQueryWithInvestigationContext(userText string, ic *investigationContext, instruction string) string {
 	if ic == nil {
 		return userText
 	}
@@ -531,7 +579,11 @@ func enrichQueryWithInvestigationContext(userText string, ic *investigationConte
 		ExpectedOutcome: ic.ExpectedOutcome,
 		RiskLevel:       ic.RiskLevel,
 		ReasoningFacts:  facts,
+		Instruction:     defaultInvestigationInstruction,
 		UserQuery:       userText,
+	}
+	if instruction != "" {
+		data.Instruction = instruction
 	}
 	var b strings.Builder
 	if err := investigationContextTmpl.Execute(&b, data); err != nil {

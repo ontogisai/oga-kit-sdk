@@ -216,7 +216,7 @@ func TestEnrichQueryWithInvestigationContext(t *testing.T) {
 		RiskLevel:       "high",
 		ReasoningFacts:  []string{"COP dropped to 0.49", "threshold: 0.7"},
 	}
-	out := enrichQueryWithInvestigationContext("Why this chiller?", ic)
+	out := enrichQueryWithInvestigationContext("Why this chiller?", ic, "")
 	for _, want := range []string{
 		`recommended: "create_work_order"`, // literal quotes — text/template, not html/template (no &#34;)
 		"Create a PM work order", "PM work order dispatched",
@@ -232,8 +232,37 @@ func TestEnrichQueryWithInvestigationContext(t *testing.T) {
 	}
 
 	// No anchoring fields → query unchanged.
-	if got := enrichQueryWithInvestigationContext("plain", &investigationContext{}); got != "plain" {
+	if got := enrichQueryWithInvestigationContext("plain", &investigationContext{}, "kit instruction"); got != "plain" {
 		t.Errorf("empty context should pass through: got %q", got)
+	}
+}
+
+// A kit's instruction replaces the default one, in the same place: closing the
+// block, before the operator's question.
+func TestEnrichQueryWithInvestigationContext_KitInstruction(t *testing.T) {
+	ic := &investigationContext{ActionType: "record_review", ReasoningFacts: []string{"Condition: X. Quote: \"Y\""}}
+	const kit = "Judge each verdict by the condition its line names."
+	out := enrichQueryWithInvestigationContext("Is the verdict right?", ic, kit)
+	if strings.Contains(out, "whether THIS proposal is justified") {
+		t.Errorf("default instruction kept beside the kit's:\n%s", out)
+	}
+	if !strings.Contains(out, kit+"]\n\nIs the verdict right?") {
+		t.Errorf("kit instruction not closing the block before the question:\n%s", out)
+	}
+}
+
+func TestWithInvestigationInstruction_BlankKeepsTheDefault(t *testing.T) {
+	for _, in := range []string{"", "  \n\t"} {
+		hc := &handlerConfig{}
+		WithInvestigationInstruction(in)(hc)
+		if hc.investigationInstruction != "" {
+			t.Errorf("%q set instruction %q", in, hc.investigationInstruction)
+		}
+	}
+	hc := &handlerConfig{}
+	WithInvestigationInstruction("  Judge by the condition.  ")(hc)
+	if hc.investigationInstruction != "Judge by the condition." {
+		t.Errorf("instruction = %q", hc.investigationInstruction)
 	}
 }
 

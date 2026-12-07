@@ -72,6 +72,17 @@ func TestPipeline_EvidenceCheck_StreamedAnswer(t *testing.T) {
 	}
 }
 
+// The pipeline hands the input's evidence texts to the check: a quotation
+// taken from one is kept as written.
+func TestPipeline_EvidenceCheck_InputTextsAreEvidence(t *testing.T) {
+	answer := "The condition was \"segment revenue grows more slowly than the core segment\"."
+	in := Input{Query: "q", evidenceTexts: []string{"Condition: segment revenue grows more slowly than the core segment."}}
+	text, sum := artifactsAndSummary(t, runPipelineForTest(t, evidenceGateway([]string{answer}), evidencePlanner(), in))
+	if text != answer || sum == nil || sum.QuotationsUnverified != 0 {
+		t.Errorf("answer %q, summary %+v", text, sum)
+	}
+}
+
 func TestPipeline_EvidenceCheck_SyncFallback(t *testing.T) {
 	gw := evidenceGateway([]string{"x"})
 	gw.streamErr = context.DeadlineExceeded

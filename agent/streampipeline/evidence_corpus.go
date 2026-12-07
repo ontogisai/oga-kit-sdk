@@ -66,10 +66,12 @@ var structuralNumberKeys = map[string]bool{
 	"page_size": true, "size_bytes": true, "version_no": true, "depth": true,
 }
 
-// buildEvidence collects the evidence of a turn. Results of agent delegations
-// (exclude) are left out: a sub-agent's answer is not a source, and its own
-// unsupported text must not support the caller's.
-func buildEvidence(results []ToolStepResult, exclude map[string]bool) *evidence {
+// buildEvidence collects the evidence of a turn: the tool results, and texts
+// the caller vouches for (an investigated proposal's checked facts), each one
+// passage that is not a document's. Results of agent delegations (exclude) are
+// left out: a sub-agent's answer is not a source, and its own unsupported text
+// must not support the caller's.
+func buildEvidence(results []ToolStepResult, exclude map[string]bool, texts []string) *evidence {
 	b := &evidenceBuilder{ev: &evidence{}, seenText: map[string]bool{}, seenChunk: map[string]bool{}}
 	for i := range results {
 		r := &results[i]
@@ -84,6 +86,9 @@ func buildEvidence(results []ToolStepResult, exclude map[string]bool) *evidence 
 			continue
 		}
 		b.addText(r.Content, nil)
+	}
+	for _, t := range texts {
+		b.addText(t, nil)
 	}
 	b.joinChunks()
 	return b.ev

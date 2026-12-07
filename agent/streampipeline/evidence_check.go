@@ -9,8 +9,9 @@ import (
 )
 
 // EvidenceCheck configures the check of an answer's quotations and figures
-// against the tool results the answer was written from. The check is on unless
-// Disabled.
+// against the tool results the answer was written from (and, on an
+// investigation, the proposal's facts when the kit declared them evidence:
+// WithInvestigationFactsAsEvidence). The check is on unless Disabled.
 //
 // While the answer streams, the pipeline holds back only an open quotation, a
 // block quote or a number, briefly and with a size limit, and passes all other
@@ -131,9 +132,9 @@ type evidenceChecker struct {
 	held       strings.Builder // the open quotation's text, or the block quote's
 }
 
-// newEvidenceChecker returns a checker for an answer written from results, or
-// nil when the check is disabled.
-func newEvidenceChecker(cfg EvidenceCheck, results []ToolStepResult, delegations []AgentDelegation) *evidenceChecker {
+// newEvidenceChecker returns a checker for an answer written from results and
+// the caller's own evidence texts, or nil when the check is disabled.
+func newEvidenceChecker(cfg EvidenceCheck, results []ToolStepResult, delegations []AgentDelegation, texts []string) *evidenceChecker {
 	if cfg.Disabled {
 		return nil
 	}
@@ -142,7 +143,7 @@ func newEvidenceChecker(cfg EvidenceCheck, results []ToolStepResult, delegations
 		exclude[d.ToolName] = true
 	}
 	return &evidenceChecker{
-		ev:          buildEvidence(results, exclude),
+		ev:          buildEvidence(results, exclude, texts),
 		labels:      cfg.Labels.withDefaults(),
 		atLineStart: true,
 		prevRune:    '\n',
