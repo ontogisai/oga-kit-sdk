@@ -809,6 +809,29 @@ A kit upgrade that removes a tool from a declaration takes effect on the sidecar
 without a restart. This needs a platform release that grants tools by declaration; an older
 platform grants agents and MCP servers nothing.
 
+## Prompt fragments: the safety scan
+
+The platform scans every file a kit declares under `spec.prompt_fragments` when a kit version is
+uploaded or adopted, and again at install. A fragment that fails is refused with
+`OGA-DKIT-SAFE-2101`, naming the file and the reason. The scan refuses prompt-injection phrases
+(override attempts, persona swaps, `<system>` tags, jailbreak phrases) and, by default, more than
+5 sentences that start like an instruction (`Use`, `Run`, `Always`, `Never`, ...). Write a
+fragment as reference material: vocabulary, definitions, how the domain is organized.
+
+`promptscan` is the same scan. Run it from a test in your kit's repository, so CI fails instead of
+the upload:
+
+```go
+func TestPromptFragmentsPassTheSafetyScan(t *testing.T) {
+    if err := promptscan.CheckKit("."); err != nil {
+        t.Fatal(err)
+    }
+}
+```
+
+`CheckKit` uses the platform's default settings (`promptscan.DefaultConfig`). A failure is a
+`*promptscan.FragmentError` with the file and its violations.
+
 ## Test with mocks
 
 `transfer.FakeCommitClient` records every prepare / put / complete call so kit tests can assert on the artifact body, transport mode, and request shape without standing up a gateway. It also answers `Status`, so it can stand in for the client of `transfer.WaitForJob` and `connector.Config.StatusClient`: a job it minted is completed, unless `StatusFn` answers otherwise.
@@ -920,6 +943,7 @@ metadata:
 | `ontology/` | `Registrar` convenience over `transfer.Writer` for batch type registration |
 | `loader/` | HTTP loader-sidecar contract: `LoaderHandler`, `StreamingLoaderHandler`, `Client`, `ListenAndServe` |
 | `manifest/` | `KitManifest` types, `Parse`, `Validate` |
+| `promptscan/` | The platform's safety scan for prompt fragments, `CheckKit` for kit tests |
 | `agent/` | `AgentRuntime` interface, `DefaultRuntime`, `ListenAndServe` |
 | `agent/streampipeline` | The streaming reasoning loop domain agents run on, with the clarification and confirm-before-write turns |
 | `connector/` | Source-connector contract: `ListenAndServe`, poll and webhook bindings, sync now, the time-series sink |
