@@ -814,9 +814,15 @@ platform grants agents and MCP servers nothing.
 The platform scans every file a kit declares under `spec.prompt_fragments` when a kit version is
 uploaded or adopted, and again at install. A fragment that fails is refused with
 `OGA-DKIT-SAFE-2101`, naming the file and the reason. The scan refuses prompt-injection phrases
-(override attempts, persona swaps, `<system>` tags, jailbreak phrases) and, by default, more than
-5 sentences that start like an instruction (`Use`, `Run`, `Always`, `Never`, ...). Write a
-fragment as reference material: vocabulary, definitions, how the domain is organized.
+(override attempts, persona swaps, `<system>` tags and chat-template tokens, requests to print the
+system prompt, jailbreak phrases) and, by default, more than 5 sentences that start like an
+instruction (`Use`, `Run`, `Always`, `Never`, ...). It matches after folding full-width and other
+compatibility characters and dropping zero-width characters. A fragment larger than 10 KiB
+(`promptscan.MaxFragmentBytes`, after trimming) is refused with `OGA-DKIT-VAL-1022`.
+
+Write a fragment as reference material: vocabulary, definitions, how the domain is organized,
+which tools answer which questions. The scan catches common phrasings. Passing it does not make a
+fragment safe, so review fragments like code.
 
 `promptscan` is the same scan. Run it from a test in your kit's repository, so CI fails instead of
 the upload:
@@ -829,8 +835,8 @@ func TestPromptFragmentsPassTheSafetyScan(t *testing.T) {
 }
 ```
 
-`CheckKit` uses the platform's default settings (`promptscan.DefaultConfig`). A failure is a
-`*promptscan.FragmentError` with the file and its violations.
+`CheckKit` uses the platform's default settings (`promptscan.DefaultConfig`) and checks the size
+limit. A scan failure is a `*promptscan.FragmentError` with the file and its violations.
 
 ## Test with mocks
 

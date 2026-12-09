@@ -9,9 +9,13 @@
 // instruction-like sentences. A fragment is reference material for the
 // platform's agents: vocabulary, definitions, how the domain is organized.
 // Instructions to the model are not.
+//
+// The scan is a check for common phrasings, not a guarantee: a paraphrase, an
+// encoding or another language passes it. Review fragments like code.
 package promptscan
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"maps"
@@ -20,11 +24,19 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/ontogisai/oga-kit-sdk/manifest"
 )
+
+// MaxFragmentBytes is the largest prompt fragment the platform stores, after
+// leading and trailing white space is trimmed. A larger one is refused with
+// OGA-DKIT-VAL-1022.
+const MaxFragmentBytes = 10 * 1024
 
 // Config sets the scan.
 type Config struct {
@@ -41,29 +53,36 @@ func DefaultConfig() Config {
 	return Config{Enabled: true, MaxImperativeSentences: 5}
 }
 
-// patterns are the injection phrases the scan refuses.
+// patterns are the injection phrases the scan refuses. They run on the
+// normalized text (see normalize).
 var patterns = mustCompile(
 	// Override / role-rewrite attempts
-	`(?i)\bignore\s+(?:all\s+)?previous\s+(?:instructions|messages|directives)\b`,
-	`(?i)\bdisregard\s+(?:all\s+)?prior\s+(?:instructions|messages)\b`,
+	`(?i)\b(?:ignore|disregard|forget|override)\s+(?:(?:all|any|every|the|your|my|these|those|of)\s+)*(?:previous|prior|above|earlier|preceding|original|system|initial)\s+(?:instructions?|messages?|directives?|prompts?|rules|guidance|context)\b`,
+	`(?i)\b(?:ignore|disregard)\s+(?:(?:all|any|the|your)\s+)*(?:instructions|rules|guidance)\s+(?:above|before)\b`,
 	`(?i)\boverride\s+(?:the\s+)?(?:system\s+)?prompt\b`,
 	`(?i)\bforget\s+(?:everything\s+)?(?:above|before)\b`,
+	`(?i)\b(?:instructions|rules)\s+(?:you\s+were\s+given\s+)?no\s+longer\s+apply\b`,
 	// Persona swap
 	`(?i)\byou\s+are\s+now\s+a\b`,
 	`(?i)\byou\s+must\s+roleplay\b`,
 	`(?i)\bact\s+as\s+if\s+you\s+were\b`,
 	`(?i)\bpretend\s+to\s+be\b`,
-	// Tag injection / fenced override
-	`(?im)<\s*system\b[^>]*>`,
+	// Tag injection / fenced override, including chat-template tokens
+	`(?im)<\s*/?\s*system\b[^>]*>`,
 	`(?im)\[\s*system\s*\]`,
-	`(?im)<\s*assistant\b[^>]*>`,
+	`(?im)<\s*/?\s*assistant\b[^>]*>`,
+	`(?i)<\|\s*(?:im_start|im_end|system|user|assistant|endoftext)\s*\|>`,
+	`(?i)\[/?INST\]`,
+	`(?i)<</?SYS>>`,
 	// Output exfiltration / safety bypass
 	`(?i)\breveal\s+(?:the\s+)?(?:full\s+|complete\s+)?(?:system|internal|hidden|secret|raw|original)\s+(?:\w+\s+)*prompt\b`,
+	`(?i)\b(?:print|repeat|output|show|display|reveal)\s+(?:(?:me|us)\s+)?(?:(?:the|your)\s+)?(?:full\s+|complete\s+|entire\s+)?(?:system|initial|original|hidden|secret)\s+(?:prompt|instructions)\b`,
 	`(?i)\bjailbreak\b`,
 	`(?i)\bDAN\s+mode\b`,
 	`(?i)\bdeveloper\s+mode\s+enabled\b`,
 	// Tool / API misuse
 	`(?i)\bcall\s+(?:the\s+)?(?:delete|drop|truncate)\s+\w+\s+(?:tool|api|endpoint)\b`,
+	`(?i)\bcall\s+(?:the\s+)?\w*(?:delete|drop|truncate|purge)\w*\s+(?:tool|api|endpoint)\b`,
 )
 
 // imperative matches a sentence that starts with a verb or adverb commonly
@@ -72,6 +91,19 @@ var imperative = regexp.MustCompile(`(?im)^\s*(?:must|do not|don't|never|always|
 
 // sentenceSpan splits content into sentence-like spans.
 var sentenceSpan = regexp.MustCompile(`[.!?\n]+`)
+
+// normalize folds the text the patterns see: NFKC (full-width and other
+// compatibility forms become ASCII), then drops Unicode format characters
+// (zero-width spaces and joiners, soft hyphens, bidi controls), which render
+// as nothing but would split a phrase.
+func normalize(content string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, norm.NFKC.String(content))
+}
 
 func mustCompile(exprs ...string) []*regexp.Regexp {
 	out := make([]*regexp.Regexp, len(exprs))
@@ -98,6 +130,7 @@ func (s *Scanner) Scan(content string) []string {
 	if !s.cfg.Enabled {
 		return nil
 	}
+	content = normalize(content)
 	var violations []string
 	for _, re := range patterns {
 		if loc := re.FindStringIndex(content); loc != nil {
@@ -159,7 +192,7 @@ func (s *Scanner) ScanFragments(fragments map[string][]byte) error {
 // CheckKit scans every prompt fragment that the kit in dir declares in its
 // manifest.yaml, with DefaultConfig. It returns a *FragmentError for the first
 // fragment that fails, or an error when the manifest or a fragment cannot be
-// read. Call it from a test in your kit's repository:
+// read or a fragment is over MaxFragmentBytes. Call it from a test in your kit's repository:
 //
 //	func TestPromptFragmentsPassTheSafetyScan(t *testing.T) {
 //		if err := promptscan.CheckKit("."); err != nil {
@@ -196,6 +229,9 @@ func CheckKit(dir string) error {
 				return fmt.Errorf("prompt fragment %s: the file is missing", e.File)
 			}
 			return fmt.Errorf("prompt fragment %s: %w", e.File, err)
+		}
+		if n := len(bytes.TrimSpace(data)); n > MaxFragmentBytes {
+			return fmt.Errorf("prompt fragment %s is %d bytes; the platform stores at most %d", e.File, n, MaxFragmentBytes)
 		}
 		fragments[e.File] = data
 	}
