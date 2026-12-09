@@ -182,6 +182,23 @@ func TestCheckKit(t *testing.T) {
 			t.Fatalf("a fragment at the limit after trimming was refused: %v", err)
 		}
 	})
+	t.Run("a second file for one agent is an error", func(t *testing.T) {
+		two := kitManifest + "    - target: knowledge\n      file: prompt_fragments/more.md\n"
+		dir := writeKit(t, two, map[string]string{
+			"prompt_fragments/knowledge.md": "Brick Schema describes buildings.\n",
+			"prompt_fragments/more.md":      "IFC describes building elements.\n",
+		})
+		if err := CheckKit(dir); err == nil || !strings.Contains(err.Error(), `both target "knowledge"`) {
+			t.Fatalf("CheckKit = %v, want the second file refused", err)
+		}
+	})
+	t.Run("an unknown target is an error", func(t *testing.T) {
+		dir := writeKit(t, strings.Replace(kitManifest, "target: knowledge", "target: router", 1),
+			map[string]string{"prompt_fragments/knowledge.md": "Brick Schema describes buildings.\n"})
+		if err := CheckKit(dir); err == nil || !strings.Contains(err.Error(), `target "router" is not recognized`) {
+			t.Fatalf("CheckKit = %v, want the target refused", err)
+		}
+	})
 	t.Run("no manifest is an error", func(t *testing.T) {
 		if err := CheckKit(t.TempDir()); err == nil {
 			t.Fatal("CheckKit passed a directory without a manifest")

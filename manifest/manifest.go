@@ -252,6 +252,40 @@ type PromptFragmentEntry struct {
 	File string `yaml:"file"`
 }
 
+// ValidatePromptFragments checks spec.prompt_fragments the way the platform
+// does at upload: every entry has a recognized target and a file, and a kit
+// declares at most one file per target. The platform keeps one fragment per
+// kit and agent, so it refuses a second file for the same target
+// (OGA-DKIT-VAL-1022) rather than keep only one of them. Put all of a kit's
+// guidance for one agent in one file.
+func ValidatePromptFragments(entries []PromptFragmentEntry) error {
+	firstForTarget := make(map[string]int, len(entries))
+	for i, e := range entries {
+		if e.Target == "" {
+			return fmt.Errorf("spec.prompt_fragments[%d]: target is required", i)
+		}
+		if !IsValidPromptFragmentTarget(e.Target) {
+			return fmt.Errorf(
+				"spec.prompt_fragments[%d]: target %q is not recognized "+
+					"(valid: frontier, knowledge, analytics)",
+				i, e.Target,
+			)
+		}
+		if e.File == "" {
+			return fmt.Errorf("spec.prompt_fragments[%d]: file is required", i)
+		}
+		if first, dup := firstForTarget[e.Target]; dup {
+			return fmt.Errorf(
+				"spec.prompt_fragments[%d] (%s) and spec.prompt_fragments[%d] (%s) both target %q; "+
+					"a kit has one fragment file per agent",
+				first, entries[first].File, i, e.File, e.Target,
+			)
+		}
+		firstForTarget[e.Target] = i
+	}
+	return nil
+}
+
 // PromptFragmentTarget enumerates the recognized values for
 // PromptFragmentEntry.Target.
 type PromptFragmentTarget = string
@@ -742,20 +776,8 @@ func Validate(m *KitManifest) error {
 	if m.Spec.PlatformVersion == "" {
 		return fmt.Errorf("spec.platform_version is required")
 	}
-	for i, e := range m.Spec.PromptFragments {
-		if e.Target == "" {
-			return fmt.Errorf("spec.prompt_fragments[%d]: target is required", i)
-		}
-		if !IsValidPromptFragmentTarget(e.Target) {
-			return fmt.Errorf(
-				"spec.prompt_fragments[%d]: target %q is not recognized "+
-					"(valid: frontier, knowledge, analytics)",
-				i, e.Target,
-			)
-		}
-		if e.File == "" {
-			return fmt.Errorf("spec.prompt_fragments[%d]: file is required", i)
-		}
+	if err := ValidatePromptFragments(m.Spec.PromptFragments); err != nil {
+		return err
 	}
 	if err := validateKitPolicies(m.Spec.Policies); err != nil {
 		return err

@@ -192,7 +192,9 @@ func (s *Scanner) ScanFragments(fragments map[string][]byte) error {
 // CheckKit scans every prompt fragment that the kit in dir declares in its
 // manifest.yaml, with DefaultConfig. It returns a *FragmentError for the first
 // fragment that fails, or an error when the manifest or a fragment cannot be
-// read or a fragment is over MaxFragmentBytes. Call it from a test in your kit's repository:
+// read, a fragment is over MaxFragmentBytes, or spec.prompt_fragments fails
+// manifest.ValidatePromptFragments (such as two files for one agent). Call it
+// from a test in your kit's repository:
 //
 //	func TestPromptFragmentsPassTheSafetyScan(t *testing.T) {
 //		if err := promptscan.CheckKit("."); err != nil {
@@ -214,6 +216,9 @@ func CheckKit(dir string) error {
 	}
 	if err := yaml.Unmarshal(data, &m); err != nil {
 		return fmt.Errorf("parse manifest: %w", err)
+	}
+	if err := manifest.ValidatePromptFragments(m.Spec.PromptFragments); err != nil {
+		return err
 	}
 	fragments := make(map[string][]byte, len(m.Spec.PromptFragments))
 	for _, e := range m.Spec.PromptFragments {
