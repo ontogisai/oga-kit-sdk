@@ -838,6 +838,10 @@ func TestPromptFragmentsPassTheSafetyScan(t *testing.T) {
 `CheckKit` uses the platform's default settings (`promptscan.DefaultConfig`) and checks the size
 limit. A scan failure is a `*promptscan.FragmentError` with the file and its violations.
 
+A kit declares one fragment file per agent: a second `spec.prompt_fragments` entry with the same
+`target` is refused at upload with `OGA-DKIT-VAL-1022`, and by `manifest.ValidatePromptFragments`,
+which `manifest.Validate` and `CheckKit` call. Put all of a kit's guidance for one agent in one file.
+
 ## Test with mocks
 
 `transfer.FakeCommitClient` records every prepare / put / complete call so kit tests can assert on the artifact body, transport mode, and request shape without standing up a gateway. It also answers `Status`, so it can stand in for the client of `transfer.WaitForJob` and `connector.Config.StatusClient`: a job it minted is completed, unless `StatusFn` answers otherwise.

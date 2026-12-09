@@ -222,9 +222,6 @@ func CheckKit(dir string) error {
 	}
 	fragments := make(map[string][]byte, len(m.Spec.PromptFragments))
 	for _, e := range m.Spec.PromptFragments {
-		if e.File == "" {
-			continue
-		}
 		if filepath.IsAbs(e.File) || !filepath.IsLocal(filepath.FromSlash(e.File)) {
 			return fmt.Errorf("prompt fragment %s: the path must stay inside the kit", e.File)
 		}
