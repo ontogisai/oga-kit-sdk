@@ -235,6 +235,15 @@ func TestValidate_PromptFragments_MissingFields(t *testing.T) {
 			},
 			wantErr: "spec.prompt_fragments[1]: target is required",
 		},
+		{
+			name: "second file for one target",
+			entries: []PromptFragmentEntry{
+				{Target: "knowledge", File: "a.txt"},
+				{Target: "frontier", File: "f.txt"},
+				{Target: "knowledge", File: "b.txt"},
+			},
+			wantErr: `spec.prompt_fragments[0] (a.txt) and spec.prompt_fragments[2] (b.txt) both target "knowledge"`,
+		},
 	}
 
 	for _, tt := range tests {
