@@ -632,7 +632,8 @@ type FailedRecord struct {
 
 	// NeedsAttention marks a record that is not resolving on its own: it has
 	// failed in at least a configured number of runs over at least a configured
-	// time. The platform keeps retrying it either way.
+	// time, or its last failure was classified permanent (retry_class "permanent"),
+	// which needs attention at once. The platform keeps retrying it either way.
 	NeedsAttention bool `json:"needs_attention,omitempty"`
 }
 

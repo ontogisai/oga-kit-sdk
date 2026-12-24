@@ -165,6 +165,27 @@ func (b *Batch) FailedErr(id string, err error) {
 // detail is what Failed would have taken as its reason, and is subject to the
 // same placeholder rule — an empty one is never rendered blank.
 func (b *Batch) FailedReason(id, code, detail string) {
+	b.failedClassified(id, code, detail, "")
+}
+
+// FailedTransient is [Batch.FailedReason] for a failure a later run may not
+// repeat: the external system could not take the record now. See [RetryTransient].
+//
+// Prefer returning an error from Sync when the fault is not this record's (the
+// external system is down or throttling the whole batch): the platform then
+// retries the batch, which this verdict does not do.
+func (b *Batch) FailedTransient(id, code, detail string) {
+	b.failedClassified(id, code, detail, RetryTransient)
+}
+
+// FailedPermanent is [Batch.FailedReason] for a failure that repeats until the
+// record changes: the external system refused the record itself. See
+// [RetryPermanent].
+func (b *Batch) FailedPermanent(id, code, detail string) {
+	b.failedClassified(id, code, detail, RetryPermanent)
+}
+
+func (b *Batch) failedClassified(id, code, detail string, class RetryClass) {
 	detail = strings.TrimSpace(detail)
 	normalized := b.reasonCode(id, code)
 	if detail == "" {
@@ -175,7 +196,7 @@ func (b *Batch) FailedReason(id, code, detail string) {
 	}
 	b.record(SyncResult{
 		ID: id, Outcome: OutcomeFailed,
-		Error: detail, ReasonCode: normalized, ReasonDetail: detail,
+		Error: detail, ReasonCode: normalized, ReasonDetail: detail, RetryClass: class,
 	})
 }
 
@@ -207,6 +228,10 @@ func (b *Batch) Record(r SyncResult) {
 }
 
 func (b *Batch) record(r SyncResult) {
+	r, defect := normalizeRetryClass(r)
+	if defect != "" {
+		b.defects = append(b.defects, defect)
+	}
 	if _, ok := b.known[r.ID]; !ok {
 		// Dropped rather than forwarded: the platform rejects the whole batch on
 		// an unrequested id, so passing it through would discard every good
