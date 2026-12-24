@@ -456,6 +456,53 @@ type SyncResult struct {
 	// (ReasonCode, ReasonDetail) as meaning one thing on both verdicts instead of
 	// remembering that one of them reports its prose in a field called "error".
 	ReasonDetail string `json:"reason_detail,omitempty"`
+	// RetryClass says whether retrying this record can succeed. Valid on `failed`
+	// only; set it with [Batch.FailedTransient] or [Batch.FailedPermanent].
+	//
+	// The component decides it, because only the component knows what the
+	// external system's answer meant. The platform acts on it: a permanent
+	// failure needs the operator's attention from its first occurrence, and the
+	// run report and console group failures by it. Empty means the component does
+	// not know, and the record is treated as it always was.
+	RetryClass RetryClass `json:"retry_class,omitempty"`
+}
+
+// RetryClass is a failed verdict's answer to "can a retry succeed?".
+type RetryClass string
+
+const (
+	// RetryTransient: the external system could not take the record now (a
+	// timeout, an overload, a dependency that was briefly unavailable), and the
+	// same record may succeed on a later run.
+	RetryTransient RetryClass = "transient"
+	// RetryPermanent: the external system refused the record itself (a validation
+	// error, a duplicate identifier, a reference it does not hold). Sending it
+	// again fails the same way until the record or its source data changes.
+	RetryPermanent RetryClass = "permanent"
+)
+
+// Valid reports whether c is one of the two retry classes.
+func (c RetryClass) Valid() bool { return c == RetryTransient || c == RetryPermanent }
+
+// normalizeRetryClass drops a retry class the verdict may not carry: one on any
+// outcome but failed, or a value outside the vocabulary. A dropped class leaves
+// the verdict itself unchanged and reads as "not classified", which is true.
+func normalizeRetryClass(r SyncResult) (SyncResult, string) {
+	if r.RetryClass == "" {
+		return r, ""
+	}
+	c := r.RetryClass
+	r.RetryClass = ""
+	if r.Outcome != OutcomeFailed {
+		return r, fmt.Sprintf("retry class %q on the %s verdict for id %q was dropped; "+
+			"only a failed verdict carries one", c, r.Outcome, r.ID)
+	}
+	if !c.Valid() {
+		return r, fmt.Sprintf("retry class %q for id %q was dropped; it must be %q or %q",
+			c, r.ID, RetryTransient, RetryPermanent)
+	}
+	r.RetryClass = c
+	return r, ""
 }
 
 // Reason codes this package mints, for the three component bugs

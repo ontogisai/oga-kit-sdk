@@ -163,7 +163,9 @@ type EntityWithdrawer interface {
 	//     (give a stable reason code). The platform releases the correlation too,
 	//     so never skip anything that should be retried. The one exception is
 	//     [ReasonStaleVersion], above.
-	//   - [Batch.Failed] / [Batch.FailedReason]: keep and retry on a later pass.
+	//   - [Batch.Failed] / [Batch.FailedReason] (and the classified
+	//     [Batch.FailedTransient] / [Batch.FailedPermanent]): keep and retry on a
+	//     later pass.
 	//     This includes a record the external system refuses because other
 	//     records still depend on it; the platform withdraws dependents first, so
 	//     a retry converges.

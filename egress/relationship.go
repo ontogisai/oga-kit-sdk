@@ -284,6 +284,22 @@ func (b *RelationshipBatch) FailedErr(id string, err error) {
 // FailedReason is [RelationshipBatch.Failed] with a stable classification
 // alongside the prose. See [Batch.FailedReason].
 func (b *RelationshipBatch) FailedReason(id, code, detail string) {
+	b.failedClassified(id, code, detail, "")
+}
+
+// FailedTransient is [RelationshipBatch.FailedReason] with [RetryTransient]. See
+// [Batch.FailedTransient].
+func (b *RelationshipBatch) FailedTransient(id, code, detail string) {
+	b.failedClassified(id, code, detail, RetryTransient)
+}
+
+// FailedPermanent is [RelationshipBatch.FailedReason] with [RetryPermanent]. See
+// [Batch.FailedPermanent].
+func (b *RelationshipBatch) FailedPermanent(id, code, detail string) {
+	b.failedClassified(id, code, detail, RetryPermanent)
+}
+
+func (b *RelationshipBatch) failedClassified(id, code, detail string, class RetryClass) {
 	detail = strings.TrimSpace(detail)
 	normalized := b.reasonCode(id, code)
 	if detail == "" {
@@ -294,7 +310,7 @@ func (b *RelationshipBatch) FailedReason(id, code, detail string) {
 	}
 	b.record(SyncResult{
 		ID: id, Outcome: OutcomeFailed,
-		Error: detail, ReasonCode: normalized, ReasonDetail: detail,
+		Error: detail, ReasonCode: normalized, ReasonDetail: detail, RetryClass: class,
 	})
 }
 
@@ -319,6 +335,10 @@ func (b *RelationshipBatch) Record(r SyncResult) {
 }
 
 func (b *RelationshipBatch) record(r SyncResult) {
+	r, defect := normalizeRetryClass(r)
+	if defect != "" {
+		b.defects = append(b.defects, defect)
+	}
 	if _, ok := b.known[r.ID]; !ok {
 		b.defects = append(b.defects, "verdict for id "+r.ID+", which was not in the batch (dropped)")
 		return
