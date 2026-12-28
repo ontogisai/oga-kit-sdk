@@ -82,7 +82,8 @@ const (
 	//         the assertion, not an accident of omitempty.
 	//   eq-6  a failure with a code, whose prose appears in BOTH `error` (legacy) and
 	//         `reason_detail` (current). The duplication is deliberate — see
-	//         SyncResult.ReasonDetail.
+	//         SyncResult.ReasonDetail. It has no retry_class: unclassified is omitted.
+	//   eq-7  a failure with a retry class, the last field of a result.
 	platformResponseJSON = `{
   "results": [
     {
@@ -116,6 +117,14 @@ const (
       "error": "class \"tnt1:Unregistered\" is not routable to an external-system target",
       "reason_code": "target_unroutable",
       "reason_detail": "class \"tnt1:Unregistered\" is not routable to an external-system target"
+    },
+    {
+      "id": "eq-7",
+      "outcome": "failed",
+      "error": "external system refused the record: duplicate identifier",
+      "reason_code": "duplicate_identifier",
+      "reason_detail": "external system refused the record: duplicate identifier",
+      "retry_class": "permanent"
     }
   ]
 }`
@@ -273,6 +282,7 @@ func TestSyncResponse_DecodesPlatformWire(t *testing.T) {
 // spelled the slice out separately.
 func wireGoldenResults() []SyncResult {
 	const unroutable = `class "tnt1:Unregistered" is not routable to an external-system target`
+	const duplicate = "external system refused the record: duplicate identifier"
 	return []SyncResult{
 		{ID: "eq-1", Outcome: OutcomeCreated, ExternalRecordID: "EXT-90"},
 		{ID: "eq-2", Outcome: OutcomeUpdated, ExternalRecordID: "EXT-77"},
@@ -288,6 +298,13 @@ func wireGoldenResults() []SyncResult {
 			Error:        unroutable,
 			ReasonCode:   "target_unroutable",
 			ReasonDetail: unroutable,
+		},
+		{
+			ID: "eq-7", Outcome: OutcomeFailed,
+			Error:        duplicate,
+			ReasonCode:   "duplicate_identifier",
+			ReasonDetail: duplicate,
+			RetryClass:   RetryPermanent,
 		},
 	}
 }
