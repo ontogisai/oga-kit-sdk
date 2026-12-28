@@ -228,10 +228,6 @@ func (b *Batch) Record(r SyncResult) {
 }
 
 func (b *Batch) record(r SyncResult) {
-	r, defect := normalizeRetryClass(r)
-	if defect != "" {
-		b.defects = append(b.defects, defect)
-	}
 	if _, ok := b.known[r.ID]; !ok {
 		// Dropped rather than forwarded: the platform rejects the whole batch on
 		// an unrequested id, so passing it through would discard every good
@@ -239,6 +235,10 @@ func (b *Batch) record(r SyncResult) {
 		b.defects = append(b.defects, fmt.Sprintf(
 			"verdict for id %q, which was not in the batch (dropped)", r.ID))
 		return
+	}
+	r, defect := normalizeRetryClass(r)
+	if defect != "" {
+		b.defects = append(b.defects, defect)
 	}
 	if _, dup := b.results[r.ID]; dup {
 		b.defects = append(b.defects, fmt.Sprintf(

@@ -82,6 +82,24 @@ func TestRecord_ValidatesTheRetryClass(t *testing.T) {
 	}
 }
 
+// A verdict for an id outside the batch is dropped with one defect, about the id:
+// its class is not judged, since the verdict goes nowhere.
+func TestRecord_UnrequestedIDReportsOneDefect(t *testing.T) {
+	b := newBatch([]Entity{{ID: "a"}})
+	b.Record(SyncResult{ID: "x", Outcome: OutcomeSkipped, RetryClass: RetryPermanent})
+	b.Failed("a", "refused")
+	_, defects := b.Results()
+	if len(defects) != 1 || !strings.Contains(defects[0], "not in the batch") {
+		t.Errorf("defects = %v, want only the unrequested-id defect", defects)
+	}
+	rb := newRelationshipBatch([]Relationship{{ID: "a"}})
+	rb.Record(SyncResult{ID: "x", Outcome: OutcomeSkipped, RetryClass: RetryPermanent})
+	rb.Failed("a", "refused")
+	if _, rdefects := rb.Results(); len(rdefects) != 1 {
+		t.Errorf("relationship defects = %v, want one", rdefects)
+	}
+}
+
 // Replaying Results through Record keeps the class, as it keeps the code.
 func TestRecord_ReplayKeepsTheRetryClass(t *testing.T) {
 	b := newBatch([]Entity{{ID: "a"}})

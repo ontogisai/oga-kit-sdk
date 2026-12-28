@@ -335,13 +335,13 @@ func (b *RelationshipBatch) Record(r SyncResult) {
 }
 
 func (b *RelationshipBatch) record(r SyncResult) {
-	r, defect := normalizeRetryClass(r)
-	if defect != "" {
-		b.defects = append(b.defects, defect)
-	}
 	if _, ok := b.known[r.ID]; !ok {
 		b.defects = append(b.defects, "verdict for id "+r.ID+", which was not in the batch (dropped)")
 		return
+	}
+	r, defect := normalizeRetryClass(r)
+	if defect != "" {
+		b.defects = append(b.defects, defect)
 	}
 	if _, dup := b.results[r.ID]; dup {
 		b.defects = append(b.defects, "duplicate verdict for id "+r.ID+" (last one wins)")

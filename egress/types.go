@@ -463,7 +463,8 @@ type SyncResult struct {
 	// external system's answer meant. The platform acts on it: a permanent
 	// failure needs the operator's attention from its first occurrence, and the
 	// run report and console group failures by it. Empty means the component does
-	// not know, and the record is treated as it always was.
+	// not know, and the record is treated as it always was. A platform that
+	// predates the field ignores it, so setting it is safe against any platform.
 	RetryClass RetryClass `json:"retry_class,omitempty"`
 }
 
