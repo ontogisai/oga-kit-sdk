@@ -389,6 +389,48 @@ func (l *myOntologyLoader) Load(ctx context.Context, lc *loader.LoadContext) (*l
 
 The registrar leaves the underlying writer open — the SDK closes it once at request end, and the platform registers and activates the types as one batch.
 
+## Event types
+
+An entity event is one occurrence at one time about one entity (its subject), optionally observed by another entity (its producer), with a flat set of typed properties: a contact passing a reader, a door forced open. A kit declares its event types in files listed in the manifest (from release 1.23.0):
+
+```yaml
+# manifest.yaml
+spec:
+  event_type_files:
+    - ontology/event-types.yaml
+```
+
+```yaml
+# ontology/event-types.yaml
+api_version: ontogis.ai/v1
+kind: EventTypeDefinition
+metadata:
+  name: example-event-types
+spec:
+  event_types:
+    - name: "acs:access"
+      display_name: { en-US: "Access" }
+      subject_types: ["acs:Contact"]          # a type matches its subtypes
+      producer_types: ["brick:Access_Reader"] # set: every event names a producer
+      properties:
+        - { name: direction, type: enum, values: [entry, exit], required: true }
+        - { name: body_temperature, type: float, unit: degC, privacy: { classification: health } }
+        - { name: source_ref, type: string }
+      privacy: { classification: personal }
+      # retention_days: 365                   # absent keeps every event
+```
+
+| Field | Rule |
+|---|---|
+| `name` | `prefix:local`, lowercase prefix; unique across the kit's files |
+| `subject_types` | required, at least one entity type |
+| `producer_types` | optional |
+| `properties` | at most 32; scalar types only (`manifest.EventPropertyTypeTokens`); `values` only for `enum`; `unit` only for integer and float |
+| `privacy.classification` | a lowercase token, on the event type or on one property |
+| `retention_days` | positive, or absent |
+
+The file is decoded strictly: an unknown key is an error. Check the files in your kit's CI with `manifest.ValidateEventTypeFilePaths(paths...)`, which also refuses a type name declared in two files. A platform release that knows `event_type_files` is required first: an older platform refuses it as an unknown manifest key.
+
 ## Tenant boundary
 
 Loaders never trust `tenant_id` from a request body. The platform sets the `X-Tenant-ID` header authoritatively on its calls to the loader sidecar; the SDK's HTTP server reads it from the header on every `POST /load`, validates any body claim matches, and overwrites `LoadRequest.TenantID` with the header value before invoking the kit handler.

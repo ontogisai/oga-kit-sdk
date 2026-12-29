@@ -77,6 +77,10 @@ type KitSpec struct {
 
 	// ExtensionFiles lists paths to regional extension YAML files.
 	ExtensionFiles []string `yaml:"extension_files,omitempty"`
+	// EventTypeFiles lists paths to event-type files: documents of kind
+	// EventTypeDefinition that declare the kit's entity event types (see
+	// EventTypeFile). Event types are declared only in these files.
+	EventTypeFiles []string `yaml:"event_type_files,omitempty"`
 
 	// AgentProfiles lists paths to agent profile YAML files.
 	AgentProfiles []string `yaml:"agent_profiles,omitempty"`
