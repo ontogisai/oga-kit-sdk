@@ -431,6 +431,8 @@ spec:
 
 The file is decoded strictly: an unknown key, or a second YAML document, is an error. Check the files in your kit's CI with `manifest.ValidateEventTypeFilePaths(paths...)`, which also refuses a type name declared in two files. A platform release that knows `event_type_files` is required first: an older platform refuses it as an unknown manifest key.
 
+Stored events are read with two platform tools (from release 1.24.0): `kg_event_types` lists the tenant's event types, and `kg_event_list` lists the events of one or more types by subject, by producer or for the whole type, over a time window. An agent or MCP server declares them as it declares any platform tool ([Tool grants](#tool-grants-what-your-agent-and-mcp-server-may-call)). Each event is shown only when the caller may read its subject, and a property whose classification the caller may not read is left out and named in `omitted_properties`.
+
 ## Tenant boundary
 
 Loaders never trust `tenant_id` from a request body. The platform sets the `X-Tenant-ID` header authoritatively on its calls to the loader sidecar; the SDK's HTTP server reads it from the header on every `POST /load`, validates any body claim matches, and overwrites `LoadRequest.TenantID` with the header value before invoking the kit handler.
