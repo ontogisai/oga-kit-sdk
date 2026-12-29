@@ -95,6 +95,37 @@ func TestValidateEventTypeFile_Refusals(t *testing.T) {
 	}
 }
 
+func TestParseEventTypeFile_SecondDocumentRefused(t *testing.T) {
+	data := validEventTypeFile + "---\nkind: EventTypeDefinition\n"
+	if err := ValidateEventTypeFile([]byte(data)); err == nil || !strings.Contains(err.Error(), "more than one YAML document") {
+		t.Fatalf("a second document must be refused, not ignored, got %v", err)
+	}
+}
+
+// TestEventPropertyTypes_SubsetOfOntologyTypes pins that every event token is
+// an ontology property-type token, so the two lists cannot drift apart.
+func TestEventPropertyTypes_SubsetOfOntologyTypes(t *testing.T) {
+	for _, tok := range EventPropertyTypeTokens() {
+		if _, ok := supportedPropertyTypes[tok]; !ok {
+			t.Errorf("event property type %q is not an ontology property type", tok)
+		}
+	}
+	for _, tok := range []string{"int32", "float32"} {
+		if _, ok := eventPropertyTypes[tok]; !ok {
+			t.Errorf("scalar token %q must be accepted", tok)
+		}
+	}
+}
+
+func TestValidateEventTypeFile_DuplicatePropertyAfterNFC(t *testing.T) {
+	// "café" precomposed and decomposed fold to one name, as on the platform.
+	data := strings.Replace(validEventTypeFile, "{ name: mask_worn, type: boolean }",
+		"{ name: \"caf\u00e9\", type: boolean }\n        - { name: \"cafe\u0301\", type: boolean }", 1)
+	if err := ValidateEventTypeFile([]byte(data)); err == nil || !strings.Contains(err.Error(), "declared twice") {
+		t.Fatalf("names equal after NFC must be refused as duplicates, got %v", err)
+	}
+}
+
 func TestValidateEventTypeFile_DuplicateTypeInOneFile(t *testing.T) {
 	data := strings.Replace(validEventTypeFile, `name: "lgx:scan"`, `name: "acs:Access"`, 1)
 	if err := ValidateEventTypeFile([]byte(data)); err == nil || !strings.Contains(err.Error(), "declared twice") {

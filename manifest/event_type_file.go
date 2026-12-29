@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 
+	"golang.org/x/text/unicode/norm"
 	"gopkg.in/yaml.v3"
 )
 
@@ -100,22 +103,34 @@ type EventPrivacy struct {
 }
 
 // eventPropertyTypes are the scalar property-type tokens an event property may
-// declare, a subset of the ontology's property types (SupportedPropertyType).
-// The value is the family the token belongs to.
+// declare: the ontology's tokens (supportedPropertyTypes) of the string,
+// boolean, integer, float, datetime and enum families. The value is the
+// family. "text" is refused although the ontology reads it as a string: an
+// event's string holds at most 256 bytes, which a declared text would not.
 var eventPropertyTypes = map[string]string{
 	"string": "string",
 	"bool":   "boolean", "boolean": "boolean",
-	"int": "integer", "integer": "integer", "int64": "integer", "long": "integer",
-	"float": "float", "float64": "float", "double": "float", "number": "float",
+	"int": "integer", "integer": "integer", "int64": "integer", "long": "integer", "int32": "integer",
+	"float": "float", "float64": "float", "double": "float", "number": "float", "float32": "float",
 	"datetime": "datetime", "timestamp": "datetime",
 	"enum": "enum",
 }
 
-// EventPropertyTypeTokens returns the property-type tokens an event property
-// may declare, for documentation and error messages.
+// EventPropertyTypeTokens returns the sorted property-type tokens an event
+// property may declare, for documentation and error messages.
 func EventPropertyTypeTokens() []string {
-	return []string{"bool", "boolean", "datetime", "double", "enum", "float", "float64",
-		"int", "int64", "integer", "long", "number", "string", "timestamp"}
+	out := make([]string, 0, len(eventPropertyTypes))
+	for k := range eventPropertyTypes {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// foldName folds a name as the platform folds keys: trimmed, NFC-normalised
+// and lowercased, so two names the platform treats as one are refused here.
+func foldName(s string) string {
+	return strings.ToLower(strings.TrimSpace(norm.NFC.String(s)))
 }
 
 var (
@@ -124,13 +139,17 @@ var (
 )
 
 // ParseEventTypeFile decodes an event-type file strictly: an unknown field is
-// an error.
+// an error, and so is a second YAML document, which would otherwise be ignored.
 func ParseEventTypeFile(data []byte) (*EventTypeFile, error) {
 	var f EventTypeFile
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil {
 		return nil, fmt.Errorf("parse event-type file: %w", err)
+	}
+	var extra yaml.Node
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return nil, errors.New("parse event-type file: holds more than one YAML document; use one file per document")
 	}
 	return &f, nil
 }
@@ -176,7 +195,7 @@ func ValidateEventTypeFiles(files ...*EventTypeFile) error {
 			return err
 		}
 		for i := range f.Spec.EventTypes {
-			key := strings.ToLower(f.Spec.EventTypes[i].Name)
+			key := foldName(f.Spec.EventTypes[i].Name)
 			if prev, dup := seen[key]; dup {
 				return fmt.Errorf("event type %q is declared in %q and %q", f.Spec.EventTypes[i].Name, prev, f.Metadata.Name)
 			}
@@ -212,7 +231,7 @@ func (f *EventTypeFile) Validate() error {
 		if err := et.validate(); err != nil {
 			return err
 		}
-		key := strings.ToLower(et.Name)
+		key := foldName(et.Name)
 		if names[key] {
 			return fmt.Errorf("event type %q is declared twice in %q", et.Name, f.Metadata.Name)
 		}
@@ -249,7 +268,7 @@ func (et *EventTypeSpec) validate() error {
 		if err := p.validate(et.Name); err != nil {
 			return err
 		}
-		key := strings.ToLower(strings.TrimSpace(p.Name))
+		key := foldName(p.Name)
 		if props[key] {
 			return fmt.Errorf("event type %s: property %q is declared twice", et.Name, p.Name)
 		}

@@ -425,11 +425,11 @@ spec:
 | `name` | `prefix:local`, lowercase prefix; unique across the kit's files |
 | `subject_types` | required, at least one entity type |
 | `producer_types` | optional |
-| `properties` | at most 32; scalar types only (`manifest.EventPropertyTypeTokens`); `values` only for `enum`; `unit` only for integer and float |
-| `privacy.classification` | a lowercase token, on the event type or on one property |
+| `properties` | at most 32, names unique ignoring case; scalar types only (`manifest.EventPropertyTypeTokens`: string, boolean, integer, float, datetime and enum tokens; not `text`); `values` only for `enum`; `unit` only for integer and float |
+| `privacy.classification` | a lowercase token, on the event type and on any property |
 | `retention_days` | positive, or absent |
 
-The file is decoded strictly: an unknown key is an error. Check the files in your kit's CI with `manifest.ValidateEventTypeFilePaths(paths...)`, which also refuses a type name declared in two files. A platform release that knows `event_type_files` is required first: an older platform refuses it as an unknown manifest key.
+The file is decoded strictly: an unknown key, or a second YAML document, is an error. Check the files in your kit's CI with `manifest.ValidateEventTypeFilePaths(paths...)`, which also refuses a type name declared in two files. A platform release that knows `event_type_files` is required first: an older platform refuses it as an unknown manifest key.
 
 ## Tenant boundary
 
